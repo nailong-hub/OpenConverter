@@ -194,7 +194,16 @@ async function verifyAndRepairFlac(filePath, opts = {}) {
     throw new Error('aborted');
   }
   if (secondPass.code === 0 && !secondPass.stderr) {
-    fs.renameSync(repairedPath, filePath);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        fs.renameSync(repairedPath, filePath);
+        break;
+      } catch (err) {
+        const transient = err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES');
+        if (!transient || attempt >= 5) throw err;
+        await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
+      }
+    }
     return { status: 'repaired', reason: headerCheck.reason || firstPass.stderr.slice(-200) || 'tail_error' };
   }
 

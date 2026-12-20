@@ -61,6 +61,19 @@ function decodeInWorker(inputPath, outputDir, opts, signal) {
 
 function safeUnlink(p) { if (p) { try { fs.unlinkSync(p); } catch {} } }
 
+async function renameWithRetry(src, dst, retries = 5) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(src, dst);
+      return;
+    } catch (err) {
+      const transient = err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES');
+      if (!transient || attempt >= retries) throw err;
+      await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
+    }
+  }
+}
+
 function maybeWriteLrc(audioPath, lrc) {
   if (!lrc) return;
   try {
@@ -110,10 +123,10 @@ async function convertOne(job) {
       }
       throw new Error('Output would replace the input file; choose a different output directory');
     }
-    fs.renameSync(result.outputPath, outputPath);
+    await renameWithRetry(result.outputPath, outputPath);
     const lyricPath = result.outputPath.replace(/\.[^.]+$/, '') + '.lrc';
     if (fs.existsSync(lyricPath)) {
-      try { fs.renameSync(lyricPath, outputPath.replace(/\.[^.]+$/, '') + '.lrc'); }
+      try { await renameWithRetry(lyricPath, outputPath.replace(/\.[^.]+$/, '') + '.lrc'); }
       catch { /* Audio is committed; a lyric sidecar failure leaves it usable. */ }
     }
     job.onProgress?.({ stage: 'done', percent: 100 });
@@ -326,12 +339,14 @@ async function convertStaged(job) {
   try {
     if (decryptedExt === format) {
       // Already the wanted container. If the decoder gave us tags or a cover,
-      // re-mux with `-c:a copy` so they get embedded losslessly.
+      // re-mux with `-c:a copy` so they get embedded losslessly. Return tmpOut
+      // directly instead of overwriting decryptedPath (avoids Windows EPERM/EBUSY races).
       if (!tags && !coverPath && !metadataFile) return finishEncrypted(decryptedPath, false);
       const tmpOut = decryptedPath.replace(/\.[^.]+$/, '') + `.tagged.${format}`;
       try {
         await ffmpeg.run(decryptedPath, tmpOut, { ...ffmpegOpts, copyAudio: true, coverPath, ...metaKw });
-        fs.renameSync(tmpOut, decryptedPath);
+        safeUnlink(decryptedPath);
+        return finishEncrypted(tmpOut, false);
       } catch (e) {
         safeUnlink(tmpOut);
         if (e.message === 'aborted') throw e;
@@ -339,7 +354,8 @@ async function convertStaged(job) {
           // Embed is best-effort: retry the remux without the lyrics file.
           try {
             await ffmpeg.run(decryptedPath, tmpOut, { ...ffmpegOpts, copyAudio: true, coverPath, metadata: tags });
-            fs.renameSync(tmpOut, decryptedPath);
+            safeUnlink(decryptedPath);
+            return finishEncrypted(tmpOut, false);
           } catch (e2) {
             safeUnlink(tmpOut);
             if (e2.message === 'aborted') throw e2;
