@@ -41,6 +41,32 @@ class KggV5Decoder(
         val probe = ByteArrayOutputStream(PROBE_SIZE)
         var format: String? = null
         var payloadOffset = 0L
+        val tailBuf = ByteArray(KGG_FLAC_TRAILER.size)
+        var tailLen = 0
+
+        fun emitFlac(bytes: ByteArray, start: Int, length: Int) {
+            if (length <= 0) return
+            val keep = KGG_FLAC_TRAILER.size
+            if (tailLen + length <= keep) {
+                bytes.copyInto(tailBuf, tailLen, start, start + length)
+                tailLen += length
+                return
+            }
+            val flushCount = tailLen + length - keep
+            val fromTail = minOf(tailLen, flushCount)
+            if (fromTail > 0) output.write(tailBuf, 0, fromTail)
+            if (fromTail < tailLen) {
+                tailBuf.copyInto(tailBuf, 0, fromTail, tailLen)
+                val newTailLen = tailLen - fromTail
+                bytes.copyInto(tailBuf, newTailLen, start, start + length)
+                tailLen = newTailLen + length
+            } else {
+                val fromBuf = flushCount - tailLen
+                if (fromBuf > 0) output.write(bytes, start, fromBuf)
+                bytes.copyInto(tailBuf, 0, start + fromBuf, start + length)
+                tailLen = keep
+            }
+        }
 
         fun emit(buffer: ByteArray, length: Int) {
             if (length == 0) return
@@ -53,11 +79,22 @@ class KggV5Decoder(
                 probe.write(buffer, 0, probeLength)
                 consumed = probeLength
                 if (probe.size() == PROBE_SIZE) {
-                    format = detectFormat(probe.toByteArray())
-                    output.write(probe.toByteArray())
+                    val probeBytes = probe.toByteArray()
+                    format = detectFormat(probeBytes)
+                    if (format == "flac") {
+                        emitFlac(probeBytes, 0, probeBytes.size)
+                    } else {
+                        output.write(probeBytes)
+                    }
                 }
             }
-            if (format != null && consumed < length) output.write(buffer, consumed, length - consumed)
+            if (format != null && consumed < length) {
+                if (format == "flac") {
+                    emitFlac(buffer, consumed, length - consumed)
+                } else {
+                    output.write(buffer, consumed, length - consumed)
+                }
+            }
         }
 
         if (header.headerLength < prefix.size) {
@@ -81,6 +118,11 @@ class KggV5Decoder(
                 )
             }
             output.write(probe.toByteArray())
+        } else if (format == "flac" && tailLen > 0) {
+            val isTrailer = tailLen == KGG_FLAC_TRAILER.size &&
+                payloadOffset > KGG_FLAC_TRAILER.size &&
+                tailBuf.contentEquals(KGG_FLAC_TRAILER)
+            if (!isTrailer) output.write(tailBuf, 0, tailLen)
         }
         return requireNotNull(format)
     }
@@ -112,5 +154,11 @@ class KggV5Decoder(
 
     companion object {
         private const val PROBE_SIZE = 16
+        // Constant 15-byte marker observed right after the final FLAC CRC byte across
+        // real KuGou KGG v5 and QQ Music musicex v1 .mflac files.
+        internal val KGG_FLAC_TRAILER = byteArrayOf(
+            0xf0.toByte(), 0x00, 0xff.toByte(), 0x0f, 0x44, 0x44, 0x40, 0x48,
+            0x46, 0x3c, 0x36, 0x0e, 0x55, 0xff.toByte(), 0xf0.toByte(),
+        )
     }
 }

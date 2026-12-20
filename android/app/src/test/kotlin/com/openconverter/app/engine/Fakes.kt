@@ -75,6 +75,7 @@ class FakeFfmpegRunner(
     private val outputBytes: ByteArray = byteArrayOf(0x49, 0x44, 0x33),
     private val behavior: suspend (String, String, String, String?) -> Result<Unit> = { _, _, _, _ -> Result.success(Unit) },
     var probeDurationMsReturn: Long = 0L,
+    var probeTagsReturn: Map<String, String> = emptyMap(),
     var lastExecutedTotalDurationMs: Long? = null,
     private val executeResult: Result<Unit> = Result.success(Unit),
 ) : FfmpegRunner {
@@ -91,6 +92,7 @@ class FakeFfmpegRunner(
     val calls: MutableList<Call> = mutableListOf()
 
     override suspend fun probeDurationMs(path: String): Long = probeDurationMsReturn
+    override suspend fun probeTags(path: String): Map<String, String> = probeTagsReturn
     override suspend fun execute(
         input: String,
         output: String,

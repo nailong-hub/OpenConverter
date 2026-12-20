@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -661,6 +662,80 @@ class ConversionEngineTest {
         assertTrue(job.isCancelled)
         assertTrue("audio must be rolled back with the cancelled task", stored.writes.isEmpty())
         assertTrue(sink.events.none { it.startsWith("done ") })
+    }
+
+    @Test fun embedding_lyrics_preserves_probed_container_tags_and_overrides_case_insensitively() = runTest {
+        val fs = FakeFileSystemPort(reads = mapOf("uri:kgg" to byteArrayOf(1)))
+        var capturedFfm: String? = null
+        val ffmpeg = FakeFfmpegRunner(
+            fs,
+            outputBytes = FLAC,
+            probeTagsReturn = mapOf(
+                "TITLE" to "Original Title",
+                "ARTIST" to "Original Artist",
+                "ALBUM" to "Original Album",
+                "LYRICS" to "Stale Lyrics",
+            ),
+            behavior = { _, _, _, _ ->
+                capturedFfm = fs.cache["/cache/lyrics_0.ffm"]?.toString(Charsets.UTF_8)
+                Result.success(Unit)
+            },
+        )
+        val decoder = fakeStreamingDecoder(FLAC, "flac")
+        val resolver = LyricResolverPort { "[00:00.00]Fresh Lyrics" }
+        val engine = ConversionEngine(
+            DecoderRegistry(listOf(decoder)),
+            ffmpeg,
+            fs,
+            RecordingProgressSink(),
+            lyricResolver = resolver,
+        )
+        val res = engine.convertAll(
+            ConversionRequest(listOf("uri:kgg"), listOf("song.kgg"), "flac", "tree:out", null, PLAIN_EXTS),
+        ).single()
+        assertNull(res.error)
+        val ffm = requireNotNull(capturedFfm)
+        assertTrue(ffm.contains("TITLE=Original Title"))
+        assertTrue(ffm.contains("ARTIST=Original Artist"))
+        assertTrue(ffm.contains("ALBUM=Original Album"))
+        assertTrue(ffm.contains("lyrics=[00:00.00]Fresh Lyrics"))
+        assertFalse(ffm.contains("Stale Lyrics"))
+    }
+
+    @Test fun explicit_decoder_tags_override_probed_tags_case_insensitively() = runTest {
+        val fs = FakeFileSystemPort(reads = mapOf("uri:ncm" to byteArrayOf(1)))
+        var capturedFfm: String? = null
+        val ffmpeg = FakeFfmpegRunner(
+            fs,
+            outputBytes = FLAC,
+            probeTagsReturn = mapOf("TITLE" to "Probed Title", "ARTIST" to "Probed Artist"),
+            behavior = { _, _, _, _ ->
+                capturedFfm = fs.cache["/cache/lyrics_0.ffm"]?.toString(Charsets.UTF_8)
+                Result.success(Unit)
+            },
+        )
+        val ncm = taggedNcm(
+            musicId = "1",
+            tags = mapOf("title" to "Decoder Title", "artist" to ""),
+            format = "flac",
+            audio = FLAC,
+        )
+        val engine = ConversionEngine(
+            DecoderRegistry(listOf(ncm)),
+            ffmpeg,
+            fs,
+            RecordingProgressSink(),
+            lyricResolver = LyricResolverPort { "[00:00.00]Line" },
+        )
+        val res = engine.convertAll(
+            ConversionRequest(listOf("uri:ncm"), listOf("song.ncm"), "flac", "tree:out", null, PLAIN_EXTS),
+        ).single()
+        assertNull(res.error)
+        val ffm = requireNotNull(capturedFfm)
+        assertTrue(ffm.contains("title=Decoder Title"))
+        assertFalse(ffm.contains("TITLE=Probed Title"))
+        assertTrue(ffm.contains("ARTIST=Probed Artist"))
+        assertTrue(ffm.contains("lyrics=[00:00.00]Line"))
     }
 
     private fun fakeStreamingDecoder(audio: ByteArray, format: String): StreamingDecoder =

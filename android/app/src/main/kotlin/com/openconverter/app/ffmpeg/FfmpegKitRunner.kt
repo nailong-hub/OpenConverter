@@ -10,6 +10,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
@@ -32,6 +33,16 @@ class FfmpegKitRunner(
             ?.duration?.toDoubleOrNull()?.times(1000)?.toLong() ?: 0L
         currentCoroutineContext().ensureActive()
         return duration
+    }
+
+    override suspend fun probeTags(path: String): Map<String, String> {
+        currentCoroutineContext().ensureActive()
+        val session = FFprobeKit.executeWithArguments(
+            arrayOf("-v", "error", "-show_entries", "format_tags", "-of", "json", path),
+        )
+        currentCoroutineContext().ensureActive()
+        if (!ReturnCode.isSuccess(session.returnCode)) return emptyMap()
+        return parseFfprobeTagsJson(session.output.orEmpty())
     }
 
     override suspend fun execute(
@@ -82,6 +93,26 @@ class FfmpegKitRunner(
             // cancel(sessionId) returns before native code closes its input/output.
             withContext(NonCancellable) { completed.await() }
             throw cancelled
+        }
+    }
+
+    companion object {
+        internal fun parseFfprobeTagsJson(json: String): Map<String, String> {
+            if (json.isBlank()) return emptyMap()
+            return runCatching {
+                val tagsObj = JSONObject(json).optJSONObject("format")?.optJSONObject("tags")
+                    ?: return@runCatching emptyMap<String, String>()
+                val out = LinkedHashMap<String, String>()
+                val keys = tagsObj.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    if (!tagsObj.isNull(key)) {
+                        val value = tagsObj.optString(key, "")
+                        if (value.isNotEmpty()) out[key] = value
+                    }
+                }
+                out
+            }.getOrDefault(emptyMap())
         }
     }
 }

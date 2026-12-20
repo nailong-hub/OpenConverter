@@ -220,4 +220,48 @@ class KggV5RegressionTest {
         assertEquals("key_missing", errors[53])
         assertEquals("corrupt_file", errors[54])
     }
+
+    @Test
+    fun strips_constant_15_byte_flac_trailer_across_chunks() {
+        val keyId = "fedcba98765432100123456789abcdef"
+        val v1Key = ByteArray(256) { ((it * 13 + 5) and 0xff).toByte() }
+        val wrapped = wrapV2Ekey(v1Key)
+        val provider = object : KggKeyProvider {
+            override fun find(id: String): String? = if (id == keyId) wrapped else null
+            override fun count(): Int = 1
+        }
+        val decoder = KggV5Decoder(provider)
+        val flac = ByteArray(70_000) { ((it * 31 + 7) and 0xff).toByte() }.apply {
+            "fLaC".toByteArray(Charsets.US_ASCII).copyInto(this, 0)
+            this[4] = 0x80.toByte()
+            this[7] = 34
+        }
+        val withTrailer = buildKgg(keyId, v1Key, flac + KggV5Decoder.KGG_FLAC_TRAILER)
+
+        // Buffered path
+        val memOut = decoder.decrypt(withTrailer)
+        assertEquals("flac", memOut.format)
+        assertArrayEquals(flac, memOut.audio)
+
+        // Streaming path across tiny and large chunk boundaries (<=15, ==15, >15, >64KB)
+        listOf(7, 15, 1024, 65536).forEach { bufSize ->
+            val out = ByteArrayOutputStream()
+            val fmt = decoder.decrypt(ByteArrayInputStream(withTrailer), out, bufSize)
+            assertEquals("flac", fmt)
+            assertArrayEquals(flac, out.toByteArray())
+        }
+
+        // Negative case: arbitrary trailing bytes must NOT be stripped
+        val customSuffix = ByteArray(15) { 0x42 }
+        val normalFlac = flac + customSuffix
+        val keptOut = ByteArrayOutputStream()
+        assertEquals("flac", decoder.decrypt(ByteArrayInputStream(buildKgg(keyId, v1Key, normalFlac)), keptOut, 1024))
+        assertArrayEquals(normalFlac, keptOut.toByteArray())
+
+        // Exact 15-byte payload must NOT be stripped to empty
+        val tinyFlac = "fLaC".toByteArray(Charsets.US_ASCII) + KggV5Decoder.KGG_FLAC_TRAILER.copyOfRange(0, 11)
+        val tinyOut = ByteArrayOutputStream()
+        assertEquals("flac", decoder.decrypt(ByteArrayInputStream(buildKgg(keyId, v1Key, tinyFlac)), tinyOut, 8))
+        assertArrayEquals(tinyFlac, tinyOut.toByteArray())
+    }
 }

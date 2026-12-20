@@ -97,4 +97,14 @@ class FfmpegKitRunnerTest {
         sessions.running[2].done(Result.success(Unit))
         assertTrue(next.await().isSuccess)
     }
+
+    @Test fun parseFfprobeTagsJson_extracts_non_empty_tags_and_ignores_invalid_json() {
+        val parsed = FfmpegKitRunner.parseFfprobeTagsJson(
+            """{"format":{"tags":{"TITLE":"江南","ARTIST":"林俊杰","ALBUM":"第二天堂","EMPTY":"","NULL_VAL":null}}}""",
+        )
+        assertEquals(mapOf("TITLE" to "江南", "ARTIST" to "林俊杰", "ALBUM" to "第二天堂"), parsed)
+        assertEquals(emptyMap<String, String>(), FfmpegKitRunner.parseFfprobeTagsJson(""))
+        assertEquals(emptyMap<String, String>(), FfmpegKitRunner.parseFfprobeTagsJson("{broken"))
+        assertEquals(emptyMap<String, String>(), FfmpegKitRunner.parseFfprobeTagsJson("""{"format":{}}"""))
+    }
 }

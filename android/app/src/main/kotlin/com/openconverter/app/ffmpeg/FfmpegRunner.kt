@@ -2,6 +2,7 @@ package com.openconverter.app.ffmpeg
 
 interface FfmpegRunner {
     suspend fun probeDurationMs(path: String): Long
+    suspend fun probeTags(path: String): Map<String, String> = emptyMap()
     suspend fun execute(
         input: String,
         output: String,

@@ -241,8 +241,29 @@ class ConversionEngine(
             }
             if (canEmbedLyrics) {
                 try {
+                    val existingTags = try {
+                        ffmpeg.probeTags(inPath!!)
+                    } catch (t: Throwable) {
+                        if (t is CancellationException || t is InterruptedException) throw t
+                        emptyMap()
+                    }
+                    // `-map_metadata` replaces input 0's container tags with the
+                    // FFMETADATA1 file, so merge probed tags first and let explicit
+                    // decoder tags override case-insensitively before setting lyrics.
                     val meta = LinkedHashMap<String, String>()
-                    meta.putAll(tags)
+                    val overrideKeys = tags.entries
+                        .filter { it.value.isNotEmpty() }
+                        .map { it.key.lowercase() }
+                        .toMutableSet()
+                    overrideKeys.add("lyrics")
+                    for ((k, v) in existingTags) {
+                        if (k.lowercase() !in overrideKeys && v.isNotEmpty()) {
+                            meta[k] = v
+                        }
+                    }
+                    for ((k, v) in tags) {
+                        if (v.isNotEmpty()) meta[k] = v
+                    }
                     meta["lyrics"] = lrc!!
                     metaPath = fs.cacheFile("lyrics_${i}.ffm", Ffmetadata.bytes(meta))
                 } catch (t: Throwable) {
