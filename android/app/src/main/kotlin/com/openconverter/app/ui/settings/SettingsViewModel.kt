@@ -80,10 +80,13 @@ class SettingsViewModel(
                     }
                 } else {
                     val msg = when (e.message) {
+                        "ROOT_DENIED_OR_TIMEOUT" -> "Root 授权等待超时或被拒绝：请在 Magisk / KernelSU / APatch 中授予 OpenConverter Root 权限后重试，或改用文件导入"
+                        "ROOT_KEYS_EMPTY_PLAY_FIRST" -> "已通过 Root 找到酷狗密钥文件，但未解析出有效密钥：请先在酷狗中完整播放一次目标歌曲，再点同步"
+                        "ROOT_OK_NO_KEY_FILE" -> "已获得 Root 权限，但未在常见路径找到酷狗密钥文件（可能为分身/新版本路径）：请先播放目标歌曲，或手动导入 KGMusicV3.db / mggkey 文件"
                         "SHIZUKU_PERMISSION_REQUIRED" -> "请在 Shizuku 中授予 OpenConverter 访问权限"
-                        "NO_ROOT_OR_PUBLIC_KEY" -> "未检测到 Root 权限且公共存储中未找到密钥文件"
-                        "NO_PERMISSION_OR_KEYS" -> "未能从酷狗获取到密钥，请确保酷狗已下载过歌曲"
-                        else -> e.message ?: "同步失败"
+                        "NO_ROOT_OR_PUBLIC_KEY" -> "未检测到 Root 权限（su）且公共目录未找到密钥文件：免 Root 用户可将 KGMusicV3.db / kgg.key 通过「导入」按钮选取"
+                        "NO_PERMISSION_OR_KEYS" -> "未能从酷狗获取到密钥：请先在酷狗中播放一次目标歌曲后再试，或手动导入密钥文件"
+                        else -> com.openconverter.app.engine.ErrorClassifier.classify(e).message
                     }
                     store.notifyFailed(msg)
                 }
@@ -101,7 +104,8 @@ class SettingsViewModel(
 
     companion object {
         private fun toUiState(state: KggImportState): SettingsUiState {
-            val rootDetected = com.openconverter.app.decoders.kgg.KugouKeySyncManager.isRootAvailable()
+            // Avoid blocking UI state mapping with a 12s su prompt; probe is cached once granted.
+            val rootDetected = false
             return when (state) {
                 is KggImportState.Ready -> SettingsUiState(
                     kggKeyCount = state.total,

@@ -216,7 +216,8 @@ class ConversionService : Service() {
                 cancelled = true
                 throw ce
             } catch (error: Exception) {
-                for (i in inputs.indices) sink.onFileError(i, error.message ?: error.javaClass.simpleName)
+                val msg = com.openconverter.app.engine.ErrorClassifier.classify(error).message
+                for (i in inputs.indices) sink.onFileError(i, msg)
             } finally {
                 withContext(NonCancellable) { previous?.join() }
                 val ownsService = synchronized(taskLock) {

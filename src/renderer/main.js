@@ -56,6 +56,7 @@ const TRANSLATIONS = {
     ekey_panel_title: 'QQ Music',
     ekey_placeholder: 'EKey',
     btn_save: 'Save',
+    btn_browse: 'Browse',
     qq_cookie_placeholder: 'Cookie',
     btn_scan_qq_memory: 'Scan',
     ekey_hint: 'Only .mflac / .mgg. Scan while QQ Music is open.',
@@ -125,7 +126,7 @@ const TRANSLATIONS = {
     ytdlp_panel_title: 'Link parsing (yt-dlp, optional)',
     ytdlp_path_placeholder: 'yt-dlp path (optional; used for YouTube links)',
     ytdlp_cookies_placeholder: 'cookies.txt path (optional; for login-required videos)',
-    ytdlp_hint: 'Only used for YouTube links. Leave empty to use yt-dlp from PATH. The cookies file stays on this machine — never uploaded.',
+    ytdlp_hint: 'Only used for YouTube links. Leave empty to use yt-dlp from PATH. Only for content you are authorized to access (no paywall/region/DRM bypass); cookies stay local and connect directly to the platform.',
     status_ready: 'Ready',
     status_queued: 'Waiting',
     status_download: 'Downloading',
@@ -183,6 +184,7 @@ const TRANSLATIONS = {
     ekey_panel_title: 'QQ 音乐',
     ekey_placeholder: 'EKey',
     btn_save: '保存',
+    btn_browse: '浏览',
     qq_cookie_placeholder: 'Cookie',
     btn_scan_qq_memory: '扫描',
     ekey_hint: '仅 .mflac / .mgg 需要。QQ 音乐开着时可以扫描。',
@@ -252,7 +254,7 @@ const TRANSLATIONS = {
     ytdlp_panel_title: '链接解析（yt-dlp，可选）',
     ytdlp_path_placeholder: 'yt-dlp 路径（可选；用于 YouTube 链接）',
     ytdlp_cookies_placeholder: 'cookies.txt 路径（可选；登录所需视频用）',
-    ytdlp_hint: '仅供 YouTube 链接解析使用。留空则使用 PATH 中的 yt-dlp。cookie 文件只存本机，不上传。',
+    ytdlp_hint: '仅供 YouTube 链接解析使用（留空则走系统 PATH）。仅处理有权访问的内容，不绕过付费/会员/地区/DRM；Cookie 仅存本机并直连平台，绝不上传。',
     status_ready: '就绪',
     status_queued: '等待中',
     status_download: '下载中',
@@ -528,6 +530,17 @@ function bindEvents() {
   });
 
   // ekey (QQ Music)
+  $('ytdlp-browse-btn').addEventListener('click', async () => {
+    const r = await api.invoke('file:pickFile', { title: 'Select yt-dlp executable' });
+    if (r?.path) $('ytdlp-path-input').value = r.path;
+  });
+  $('ytdlp-cookies-browse-btn').addEventListener('click', async () => {
+    const r = await api.invoke('file:pickFile', {
+      title: 'Select cookies.txt',
+      filters: [{ name: 'Cookies (*.txt)', extensions: ['txt'] }, { name: 'All files', extensions: ['*'] }],
+    });
+    if (r?.path) $('ytdlp-cookies-input').value = r.path;
+  });
   $('ytdlp-save-btn').addEventListener('click', async () => {
     const btn = $('ytdlp-save-btn');
     try {
@@ -597,7 +610,7 @@ function bindEvents() {
     else toast(t('toast_kgg_import_none'));
   }));
 
-  api.on('convert:progress', ({ jobId, filePath, stage, percent, error, outputPath, durationMs }) => {
+  api.on('convert:progress', ({ jobId, filePath, stage, percent, error, errorCode, outputPath, durationMs }) => {
     const f = state.files.find((x) => x.path === filePath);
     if (!f) return;
     if (stage === 'queued' && f.status === 'queued' && !f.jobId) f.jobId = jobId;
@@ -605,7 +618,7 @@ function bindEvents() {
     f.status = stage;
     if (typeof percent === 'number') f.progress = percent;
     if (stage === 'done') { f.outputPath = outputPath; f.durationMs = durationMs; }
-    if (stage === 'error') f.error = error;
+    if (stage === 'error') { f.error = error; f.errorCode = errorCode || null; }
     renderQueueItem(f);
     renderQueueSummary();
   });
@@ -948,6 +961,7 @@ function renderQueueItem(f, node) {
   node.className = `queue-item ${f.status}` + (node.classList.contains('entering') ? ' entering' : '');
   const subEl = node.querySelector('.sub');
   subEl.textContent = f.outputPath ? '→ ' + basename(f.outputPath) : (f.error || (f.status === 'pending' ? '—' : ''));
+  if (f.status === 'error' && f.errorCode) subEl.title = `诊断码：${f.errorCode}`;
   if (f.warning) {
     subEl.textContent += ' ⚠';
     subEl.title = t('warn_truncated', { out: f.warning.outSec, inSec: f.warning.inSec });
@@ -1058,8 +1072,8 @@ async function convert() {
     r.results.forEach((res, i) => {
       const f = targets[i];
       if (!f) return;
-      if (res.cancelled) { f.status = 'cancelled'; f.error = null; cancelled++; }
-      else if (res.error) { f.status = 'error'; f.error = res.error; fail++; }
+      if (res.cancelled) { f.status = 'cancelled'; f.error = null; f.errorCode = null; cancelled++; }
+      else if (res.error) { f.status = 'error'; f.error = res.error; f.errorCode = res.errorCode || null; fail++; }
       else {
         f.status = 'done'; f.progress = 100; f.outputPath = res.outputPath; f.durationMs = res.durationMs;
         if (res.warning) { f.warning = res.warning; warned++; }

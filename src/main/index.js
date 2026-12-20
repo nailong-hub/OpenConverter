@@ -38,6 +38,7 @@ const HistoryStore = require('./history');
 const kggKeys = require('./kgg-keys');
 const dbCipher = require('../decoders/kgg/db-cipher');
 const qqmusicAuth = require('./qqmusic-auth');
+const { classifyError } = require('./error-classifier');
 
 let historyStore = null;
 function getHistoryStore() {
@@ -236,12 +237,25 @@ const HANDLERS = {
           });
         } catch (e) {
           const cancelled = e.message === 'aborted';
-          results[index] = { jobId, inputPath, error: cancelled ? 'Cancelled' : e.message, cancelled };
-          send('convert:progress', { jobId, filePath: inputPath, stage: cancelled ? 'cancelled' : 'error', error: cancelled ? null : e.message });
+          const classified = cancelled ? null : classifyError(e, { preserveChinese: true });
+          const userMsg = cancelled ? null : classified.message;
+          results[index] = {
+            jobId, inputPath,
+            error: cancelled ? 'Cancelled' : userMsg,
+            errorCode: cancelled ? 'cancelled' : classified.code,
+            cancelled,
+          };
+          send('convert:progress', {
+            jobId, filePath: inputPath,
+            stage: cancelled ? 'cancelled' : 'error',
+            error: userMsg,
+            errorCode: cancelled ? 'cancelled' : classified.code,
+          });
           if (!cancelled) {
             appendToHistory({
               ts: Date.now(), inputName: path.basename(inputPath), targetFormat: format, status: 'failed',
-              outputName: null, outputPath: null, durationMs: Date.now() - started, error: e.message,
+              outputName: null, outputPath: null, durationMs: Date.now() - started,
+              error: userMsg, errorCode: classified.code,
             });
           }
         } finally {
@@ -300,6 +314,16 @@ const HANDLERS = {
       ],
     });
     return { files: r.canceled ? [] : r.filePaths };
+  },
+
+  'file:pickFile': async (data) => {
+    const { title = 'Select file', filters } = data || {};
+    const r = await dialog.showOpenDialog(mainWindow, {
+      title,
+      properties: ['openFile'],
+      filters: Array.isArray(filters) && filters.length > 0 ? filters : [{ name: 'All files', extensions: ['*'] }],
+    });
+    return { path: r.canceled ? null : r.filePaths[0] };
   },
 
   'file:pickOutputDir': async () => {

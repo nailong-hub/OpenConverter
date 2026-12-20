@@ -73,8 +73,9 @@
     <string name="settings_kgg_root_guide_btn">密钥获取与导入指引</string>
     <string name="settings_kgg_root_guide_title">酷狗歌曲密钥获取指引</string>
     <string name="settings_kgg_root_guide_content">酷狗音乐的解密密钥存储于酷狗内部或导出的密钥文件中：
-1. 获得 Root 授权后，应用会尝试读取酷狗密钥文件；读取结果受文件结构和访问权限影响。
-2. 免 Root 设备可通过文件选择器导入有权使用的 kgg.key / mggkey。NCM 与 QMC v1 自带解码所需信息，部分 QQ 音乐格式需要文件内嵌密钥；QQ 数据库密钥发现待版本化样本验证。</string>
+1. 首次使用 Root 同步时，请留意 Magisk / KernelSU / APatch 授权弹窗（最多等待 12 秒）；授权后应用会尝试读取酷狗密钥文件。
+2. 若提示密钥文件为空或缺少某首歌曲密钥，请先在酷狗音乐中完整播放一次目标歌曲（使密钥写入本地数据库），再重新同步或导入。
+3. 免 Root 设备可通过文件选择器导入有权使用的 kgg.key / mggkey / KGMusicV3.db。联网能力（歌词/封面/QQ musicex ekey）仅处理有权访问的内容，凭据只存本机、直连平台，不上传。</string>
     <string name="settings_kgg_root_guide_ok">我知道了</string>
     <string name="settings_kgg_keys_sync_manual">同步密钥</string>
     <string name="settings_kgg_keys_auto_sync_title">自动同步</string>
@@ -85,7 +86,7 @@
     <string name="settings_kgg_keys_status_empty">无</string>
     <string name="settings_kgg_sync_failed_no_permission">未找到密钥</string>
     <string name="settings_ncm_lyrics_title">歌词</string>
-    <string name="settings_ncm_lyrics_description">写入网易云歌曲</string>
+    <string name="settings_ncm_lyrics_description">联网匹配歌词与封面（可关；仅直连平台，不上传音频）</string>
     <string name="queue_remove">删除</string>
     <string name="queue_pending">等待</string>
     <string name="queue_done">完成</string>

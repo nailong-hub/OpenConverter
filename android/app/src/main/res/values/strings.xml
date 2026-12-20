@@ -72,9 +72,10 @@
     <string name="settings_kgg_keys_sync_btn">Sync KuGou Keys (Root / Auto-Scan)</string>
     <string name="settings_kgg_root_guide_btn">Import &amp; Sync Guide</string>
     <string name="settings_kgg_root_guide_title">KuGou Key Acquisition Guide</string>
-    <string name="settings_kgg_root_guide_content">KuGou keys are stored inside KuGou or in exported key files:
-1. With authorized Root access, OpenConverter can attempt to read KuGou key files. Availability depends on file layout and access permission.
-2. Without Root, import an exported kgg.key / mggkey file through the file picker. NCM and QMC v1 carry the decoding information they need; some QQ Music formats require an embedded key. QQ database key discovery is pending versioned sample validation.</string>
+    <string name="settings_kgg_root_guide_content">KuGou decryption keys live inside KuGou or exported key files:
+1. On first Root sync, approve the Magisk / KernelSU / APatch prompt (waits up to 12 s).
+2. If the database is empty or misses a track key, play that track once in KuGou so its key is written locally, then re-sync or import.
+3. Without Root, import an authorized kgg.key / mggkey / KGMusicV3.db via the picker. Online lookups (lyrics/covers/QQ musicex ekey) only handle content you are authorized to access; credentials stay local and connect directly to the platform.</string>
     <string name="settings_kgg_root_guide_ok">OK</string>
     <string name="settings_kgg_keys_sync_manual">Sync keys</string>
     <string name="settings_kgg_keys_auto_sync_title">Auto sync</string>
@@ -85,7 +86,7 @@
     <string name="settings_kgg_keys_status_empty">None</string>
     <string name="settings_kgg_sync_failed_no_permission">No keys found</string>
     <string name="settings_ncm_lyrics_title">Lyrics</string>
-    <string name="settings_ncm_lyrics_description">Write into NetEase songs</string>
+    <string name="settings_ncm_lyrics_description">Online lyrics &amp; cover match (direct only; audio stays local)</string>
     <string name="queue_remove">Remove</string>
     <string name="queue_pending">Waiting</string>
     <string name="queue_done">Done</string>

@@ -37,3 +37,26 @@ jobs:
 
       - name: Commercial-code guard
         run: npm run check:commercial
+
+      - name: Release version/tag check
+        run: node scripts/check-android-version.js
+
+  android:
+    name: Android JVM unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch ffmpeg-kit AAR (SHA-256 verified)
+        run: bash android/scripts/fetch-ffmpeg-kit.sh
+
+      - name: Run Android JVM unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon

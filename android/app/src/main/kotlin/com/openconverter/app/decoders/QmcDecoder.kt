@@ -89,7 +89,7 @@ object QmcDecoder : StreamingDecoder {
         if (len >= 4) {
             val tail4 = buf.sliceArray(len - 4 until len).decodeToString()
             if (tail4 == "STag") {
-                throw IllegalArgumentException("This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部变体格式（当前版本暂不支持该变体转换；请在 GitHub Issue #7 附上样本文件以供分析支持）")
+                throw IllegalArgumentException("This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部无密钥变体格式（当前版本暂不支持该变体转换；请保留文件头/尾脱敏样本反馈以便适配，勿提交完整版权音频）")
             }
         }
         if (len < 8) return null
@@ -523,7 +523,7 @@ object QmcDecoder : StreamingDecoder {
         if (len >= 4) {
             val tail4 = String(readRaf(raf, len - 4, 4), Charsets.US_ASCII)
             if (tail4 == "STag") {
-                throw IllegalArgumentException("This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部变体格式（当前版本暂不支持该变体转换；请在 GitHub Issue #7 附上样本文件以供分析支持）")
+                throw IllegalArgumentException("This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部无密钥变体格式（当前版本暂不支持该变体转换；请保留文件头/尾脱敏样本反馈以便适配，勿提交完整版权音频）")
             }
         }
         if (len < 8) return null

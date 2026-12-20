@@ -118,11 +118,11 @@ class ConversionEngine(
                                 }
                             }
                         } else {
-                            val detailedMsg = if (keyId.isNotBlank()) {
-                                "未找到歌曲密钥 (ID: $keyId)。已尝试 Root 同步与公共目录扫描。请在设置中导入对应的 KGMusicV3.db 或 kgg.key；若该歌曲在其他设备或账号下载，请在当前酷狗账号下重新下载该歌曲"
-                            } else {
-                                "未导入任何 KGG 密钥。请在设置中导入 KGMusicV3.db 或 kgg.key，或在已 Root 设备上进行密钥同步"
-                            }
+                        val detailedMsg = if (keyId.isNotBlank()) {
+                            "未找到歌曲密钥 (ID: $keyId)。请先在酷狗音乐中播放一次目标歌曲（使密钥写入本地数据库），再重新同步或导入 KGMusicV3.db / kgg.key；若该歌曲在其他设备或账号下载，请在当前酷狗账号下重新下载"
+                        } else {
+                            "未导入任何 KGG 密钥。请先在酷狗音乐中播放一次目标歌曲，再在设置中同步或导入 KGMusicV3.db / kgg.key"
+                        }
                             throw IllegalArgumentException(detailedMsg, t)
                         }
                     } else {
@@ -241,7 +241,7 @@ class ConversionEngine(
                 val error = r.exceptionOrNull()
                 if (error is CancellationException) throw error
                 if (error is InterruptedException) throw FileCancellationException()
-                val msg = error?.message ?: "ffmpeg failed"
+                val msg = ErrorClassifier.classifyMessage(error?.message ?: "ffmpeg failed").message
                 sink.onFileError(i, msg)
                 return FileResult(i, uri, null, msg)
             }
@@ -260,7 +260,7 @@ class ConversionEngine(
             throw ce
         } catch (t: Exception) {
             publishedAudio?.let { fs.deleteOutput(it) }
-            val msg = t.message ?: t::class.simpleName ?: "error"
+            val msg = ErrorClassifier.classify(t).message
             sink.onFileError(i, msg)
             return FileResult(i, uri, null, msg)
         } finally {

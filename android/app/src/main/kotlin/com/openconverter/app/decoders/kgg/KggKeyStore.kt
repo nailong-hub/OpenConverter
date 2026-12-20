@@ -120,7 +120,6 @@ class KggKeyStore internal constructor(
 
     private fun readImport(uri: Uri): Map<String, String> {
         val source = File.createTempFile(TEMP_PREFIX, ".source", cacheDir)
-        val plaintext = File.createTempFile(TEMP_PREFIX, ".sqlite", cacheDir)
         try {
             openInput(uri).use { input ->
                 java.io.BufferedOutputStream(source.outputStream(), 64 * 1024).use { output ->
@@ -150,10 +149,9 @@ class KggKeyStore internal constructor(
             val dbKeys = KggDatabaseReader.readKeys(source, cacheDir)
             if (dbKeys.isNotEmpty()) return dbKeys
 
-            throw IllegalArgumentException("KGMusicV3.db 未包含有效密钥。请先在酷狗中播放一次目标歌曲，待数据刷新写入数据库后再试")
+            throw IllegalArgumentException("KGMusicV3.db / 密钥文件未包含有效密钥。请先在酷狗中完整播放一次目标歌曲，待数据写入本地数据库后再重新同步或导入")
         } finally {
             source.delete()
-            plaintext.delete()
         }
     }
 

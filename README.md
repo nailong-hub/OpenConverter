@@ -147,6 +147,28 @@ cd android
 ./gradlew :app:assembleRelease
 ```
 
+#### Android 签名与版本注入（不再在仓库硬编码口令）
+
+Release 签名参数按优先级从**环境变量**或 `android/local.properties`（已 `.gitignore`）读取，缺省时构建无签名 APK：
+
+```properties
+# android/local.properties（仅本机保存，勿提交）
+oc.keystore.path=/abs/path/to/release.jks
+oc.keystore.password=<your-store-password>
+oc.key.alias=<your-key-alias>
+oc.key.password=<your-key-password>
+```
+
+对应环境变量：`OC_KEYSTORE_PATH`、`OC_KEYSTORE_PASSWORD`、`OC_KEY_ALIAS`、`OC_KEY_PASSWORD`。发版时可通过 Gradle 属性注入版本号（与 git tag 保持一致），并运行校验脚本：
+
+```bash
+cd android && ./gradlew :app:assembleRelease -PocVersionName=1.4.8 -PocVersionCode=20
+node scripts/check-android-version.js --tag v1.4.8-android
+```
+
+> [!WARNING]
+> **历史凭据提示**：早期 Git 提交中曾出现硬编码的 release keystore 口令。请按已泄漏处理，在发布新版本前评估轮换签名密钥库（注意更换签名后老用户无法直接覆盖安装，需在 Release 说明中明确提示）。
+
 真实 KGG 样本不会进入仓库。维护者可在已启动的 Android 设备或模拟器上运行环境门控的逐字节等价验证：
 
 ```bash

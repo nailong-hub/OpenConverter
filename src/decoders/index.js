@@ -34,11 +34,16 @@ const EXT_TO_DECODER = {
   '.qmc2': qmc, // may not be true QMCv1; best-effort
   '.tkm': qmc,
 
-  // QMCv2 — QQ Music mobile/desktop, requires user-provided ekey
+  // QMCv2 — QQ Music mobile/desktop, requires user-provided ekey or embedded STag/QTag
   '.mflac': qmc,
   '.mflac0': qmc,
+  '.mflac2': qmc,
+  '.mflac4': qmc,
   '.mgg': qmc,
   '.mgg1': qmc,
+  '.mgg2': qmc,
+  '.mgg4': qmc,
+  '.mggl': qmc,
   '.bkc': qmc,
   '.bkcmp3': qmc,
   '.bkcflac': qmc,
@@ -90,18 +95,21 @@ function listImplemented() {
   // Only formats where decodeFile actually does something (not stubs)
   return [
     '.ncm',
-    '.qmc0', '.qmc3', '.qmcflac', '.qmcogg', '.qmc1', '.qmc2', '.tkm',
-    '.mflac', '.mflac0', '.mgg', '.mgg1',
+    '.qmc0', '.qmc3', '.qmc4', '.qmc6', '.qmc8', '.qmcflac', '.qmcogg', '.qmc1', '.qmc2', '.tkm',
+    '.mflac', '.mflac0', '.mflac2', '.mflac4', '.mgg', '.mgg1', '.mgg2', '.mgg4', '.mggl',
     '.kgm', '.kgma', '.vpr',
     '.kwm',
-    '.bkc',
+    '.kgg', '.kgg.flac',
+    '.bkc', '.bkcmp3', '.bkcflac', '.bkcogg', '.bkcm4a', '.bkcwav', '.bkcwma', '.bkcape',
     '.uc',
   ];
 }
 
 function listRequiresEkey() {
-  // Formats that need a user-provided ekey to decrypt
-  return ['.mflac', '.mflac0', '.mflac2', '.mflac4', '.mgg', '.mgg1', '.mgg2', '.mgg4', '.mggl', '.bkc'];
+  // Derive from EXT_METADATA so the two registries can never drift.
+  return Object.entries(EXT_METADATA)
+    .filter(([, meta]) => meta.requiresKey && meta.keySource === 'ekey')
+    .map(([ext]) => ext);
 }
 
 /**

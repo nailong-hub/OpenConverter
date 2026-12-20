@@ -1,7 +1,25 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use(::load)
+}
+
+fun propOrEnv(propKey: String, envKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: localProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
+val injectedVersionName = (project.findProperty("ocVersionName") as String?)?.takeIf { it.isNotBlank() }
+    ?: System.getenv("OC_VERSION_NAME")?.takeIf { it.isNotBlank() }
+    ?: "1.4.7"
+val injectedVersionCode = (project.findProperty("ocVersionCode") as String?)?.toIntOrNull()
+    ?: System.getenv("OC_VERSION_CODE")?.toIntOrNull()
+    ?: 19
 
 android {
     namespace = "com.openconverter.app"
@@ -11,8 +29,8 @@ android {
         applicationId = "com.openconverter.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 19
-        versionName = "1.4.7"
+        versionCode = injectedVersionCode
+        versionName = injectedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -28,13 +46,21 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            val jks = file("openconverter-release.jks")
+        val ksPath = propOrEnv("oc.keystore.path", "OC_KEYSTORE_PATH")
+        val ksPass = propOrEnv("oc.keystore.password", "OC_KEYSTORE_PASSWORD")
+        val kAlias = propOrEnv("oc.key.alias", "OC_KEY_ALIAS")
+        val kPass = propOrEnv("oc.key.password", "OC_KEY_PASSWORD")
+        if (ksPath != null && ksPass != null && kAlias != null && kPass != null) {
+            val jks = file(ksPath)
             if (jks.exists()) {
-                storeFile = jks
-                storePassword = "openconverter2024"
-                keyAlias = "openconverter"
-                keyPassword = "openconverter2024"
+                create("release") {
+                    storeFile = jks
+                    storePassword = ksPass
+                    keyAlias = kAlias
+                    keyPassword = kPass
+                }
+            } else {
+                logger.warn("OpenConverter release keystore not found at $ksPath; building unsigned.")
             }
         }
     }
@@ -51,8 +77,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            val releaseSigning = signingConfigs.getByName("release")
-            if (releaseSigning.storeFile != null) {
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning?.storeFile != null) {
                 signingConfig = releaseSigning
             }
         }

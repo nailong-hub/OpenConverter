@@ -185,7 +185,7 @@ function findYtDlp(opts = {}) {
     const proc = spawnFn(bin, ['--version'], opts.signal ? { signal: opts.signal } : undefined);
     proc.on('error', () => reject(new LinkError(
       'component_missing',
-      '解析组件缺失（YouTube）：请安装 yt-dlp（https://github.com/yt-dlp/yt-dlp）并确保其在 PATH 中，或在设置中指定其路径',
+      '解析组件缺失（YouTube）：请在「设置 → 链接解析（yt-dlp）」中指定 yt-dlp 路径或点击更新组件，也可手动安装并加入 PATH',
     )));
     let out = '';
     proc.stdout.on('data', (c) => { out += c.toString(); });
@@ -215,7 +215,7 @@ function runYtDlp(args, opts = {}) {
       const errLines = stderr.trim().split(/\r?\n/).filter((l) => /ERROR|error/i.test(l));
       const tail = (errLines.length ? errLines.slice(-2) : stderr.trim().split(/\r?\n/).filter(Boolean).slice(-3)).join(' | ');
       if (/Sign in to confirm|cookies|age.?restrict/i.test(stderr)) {
-        reject(new LinkError('forbidden', '需要登录或年龄验证：该内容需登录态访问。请在设置中配置 yt-dlp cookie 文件（仅存本机，不上传）'));
+        reject(new LinkError('forbidden', '需要登录或年龄验证：请仅处理有权访问的内容，并在「设置 → 链接解析（yt-dlp）」中配置 cookies.txt（仅存本机、直连平台，不上传）'));
       } else if (/Video unavailable|Private video|removed by the uploader/i.test(stderr)) {
         reject(new LinkError('not_found', '视频不存在、已删除或为私密视频'));
       } else if (/Unsupported URL|No video formats/i.test(tail)) {

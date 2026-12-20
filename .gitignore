@@ -80,3 +80,8 @@ promo-video/
 
 # Codex config
 .codex/
+
+# Android local signing & SDK config (never commit keystores or passwords)
+*.jks
+*.keystore
+android/local.properties

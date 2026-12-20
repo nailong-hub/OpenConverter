@@ -38,9 +38,9 @@ function decrypt(input, keyProvider) {
   if (!encoded) {
     const total = keyProvider.count();
     if (total === 0 || total === -1) {
-      throw new Error('No KGG keys imported; import a kgg.key file or KGMusicV3.db in Settings');
+      throw new Error('No KGG keys imported; import a kgg.key file or KGMusicV3.db in Settings (play the track once in KuGou first so the key is written to the local DB)');
     }
-    throw new Error(`Missing KGG key for ${hdr.encryptionKeyId}`);
+    throw new Error(`Missing KGG key for ${hdr.encryptionKeyId}; play the track once in KuGou so its key is written to KGMusicV3.db, then re-scan or import`);
   }
 
   // 3. Unwrap ekey and build the stream cipher
@@ -145,9 +145,9 @@ function decodeFile(inputPath, outputDir, opts) {
     if (!encoded) {
       const total = provider.count();
       if (total === 0 || total === -1) {
-        throw new Error('No KGG keys imported; import a kgg.key file or KGMusicV3.db in Settings');
+        throw new Error('No KGG keys imported; import a kgg.key file or KGMusicV3.db in Settings (play the track once in KuGou first so the key is written to the local DB)');
       }
-      throw new Error(`Missing KGG key for ${hdr.encryptionKeyId}`);
+      throw new Error(`Missing KGG key for ${hdr.encryptionKeyId}; play the track once in KuGou so its key is written to KGMusicV3.db, then re-scan or import`);
     }
     const v1Key = ekey.unwrap(encoded);
     const cipher = qmc2.makeCipher(v1Key);
@@ -171,7 +171,7 @@ function decodeFile(inputPath, outputDir, opts) {
     const format = sniffFormat(probe.subarray(0, Math.min(PROBE_SIZE, probe.length)));
     const base = inputPath.replace(/\.[^./]+$/, '');
     const name = base.split(/[\\/]/).pop();
-    const outPath = outputDir ? `${outputDir}/${name}.${format}` : `${base}.${format}`;
+    const outPath = outputDir ? path.join(outputDir, `${name}.${format}`) : `${base}.${format}`;
     fs.renameSync(tmpPath, outPath);
     return { outputPath: outPath, format };
   } catch (err) {

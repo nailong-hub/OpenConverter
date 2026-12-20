@@ -430,7 +430,7 @@ function detectKey(buf) {
 
   // 3. STag at the tail: container without an embedded key.
   if (tail4 === 'STag' && len >= MIN_TAIL_CONTAINER_LEN) {
-    throw new Error('This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部变体格式（当前版本暂不支持该变体转换；请在 GitHub Issue #7 附上样本文件以供分析支持）');
+    throw new Error('This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部无密钥变体格式（当前版本暂不支持该变体转换；请保留文件头 64 字节和尾部 64 字节脱敏样本反馈以便适配，勿提交完整版权音频）');
   }
 
   // 4. QTag tail: "<ekey>,<songid>,<version>" with a big-endian length.
@@ -506,7 +506,7 @@ function detectKeyFromFd(fd, len) {
     throw new Error('This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Please provide your QQ Music Cookie in Settings to unlock it.');
   }
   if (tail4 === 'STag' && len >= MIN_TAIL_CONTAINER_LEN) {
-    throw new Error('This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部变体格式（当前版本暂不支持该变体转换；请在 GitHub Issue #7 附上样本文件以供分析支持）');
+    throw new Error('This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部无密钥变体格式（当前版本暂不支持该变体转换；请保留文件头 64 字节和尾部 64 字节脱敏样本反馈以便适配，勿提交完整版权音频）');
   }
   if (tail4 === 'QTag') {
     const metaLen = tail16.readUInt32BE(tail16.length - 8);
