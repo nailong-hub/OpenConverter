@@ -21,7 +21,9 @@ const DEFAULTS = {
   qqUin: '', // UIN paired with the QQ Music cookie
   kggAutoScan: false,
   ncmLyricsDir: '', // NetEase lyrics cache root; empty = unset (CLI extra root only)
-  ncmLyricsEnabled: true, // default-on NetEase lyric fetch
+  ncmLyricsEnabled: true, // default-on online lyric fetch (NetEase -> KuGou -> QQ)
+  onlineCoverEnabled: true, // default-on online cover art fallback when decoder has none
+  lyricMatchThreshold: 0.72, // fuzzy match threshold (higher = stricter, fewer false hits)
   ytdlpPath: '', // optional yt-dlp sidecar path (YouTube link parsing)
   ytdlpCookiesPath: '', // user-provided cookies file; stays on this machine
 };

@@ -38,6 +38,7 @@ const HistoryStore = require('./history');
 const kggKeys = require('./kgg-keys');
 const dbCipher = require('../decoders/kgg/db-cipher');
 const qqmusicAuth = require('./qqmusic-auth');
+const ytdlpUpdater = require('./ytdlp-updater');
 const { classifyError } = require('./error-classifier');
 
 let historyStore = null;
@@ -223,14 +224,16 @@ const HANDLERS = {
           const r = await pipeline.convertOne({
             inputPath: convInput, outputDir, format, quality, decodeOpts, ffmpegBin, ffprobeBin,
             ncmLyricsEnabled: config.get().ncmLyricsEnabled !== false,
+            onlineCoverEnabled: config.get().onlineCoverEnabled !== false,
+            lyricMatchThreshold: config.get().lyricMatchThreshold,
             outputBaseName,
             signal: controller.signal,
             onProgress: ({ stage, percent }) => {
               if (stage !== 'done' && !controller.signal.aborted) send('convert:progress', { jobId, filePath: inputPath, stage, percent });
             },
           });
-          results[index] = { jobId, inputPath, outputPath: r.outputPath, format: r.format, durationMs: r.durationMs };
-          send('convert:progress', { jobId, filePath: inputPath, stage: 'done', percent: 100, outputPath: r.outputPath, durationMs: r.durationMs });
+          results[index] = { jobId, inputPath, outputPath: r.outputPath, format: r.format, durationMs: r.durationMs, warning: r.warning || null };
+          send('convert:progress', { jobId, filePath: inputPath, stage: 'done', percent: 100, outputPath: r.outputPath, durationMs: r.durationMs, warning: r.warning || null });
           appendToHistory({
             ts: Date.now(), inputName: path.basename(inputPath), targetFormat: format, status: 'success',
             outputName: path.basename(r.outputPath), outputPath: r.outputPath, durationMs: r.durationMs, error: null,
@@ -385,6 +388,18 @@ const HANDLERS = {
   },
 
   'kgg:triggerScan': async () => kggKeys.autoScanKeys(app.getPath('userData')),
+
+  'ytdlp:checkUpdate': async () => {
+    const cfg = config.get();
+    return ytdlpUpdater.checkUpdate({ ytdlpPath: cfg.ytdlpPath || 'yt-dlp' });
+  },
+  'ytdlp:update': async () => {
+    const cfg = config.get();
+    const binDir = path.join(app.getPath('userData'), 'bin');
+    const res = await ytdlpUpdater.downloadAndInstall(binDir, { ytdlpPath: cfg.ytdlpPath || 'yt-dlp' });
+    config.set({ ytdlpPath: res.path });
+    return res;
+  },
 
   'os:info': async () => ({
     platform: process.platform,

@@ -157,9 +157,12 @@ class ConversionService : Service() {
                 withContext(Dispatchers.IO) {
                 val fs = AndroidFileSystemPort(applicationContext).also { it.clearStaleCache() }
                 val ffmpeg = FfmpegKitRunner()
-                val kggKeys = (application as OpenConverterApp).kggKeyStore
+                val app = application as OpenConverterApp
+                val kggKeys = app.kggKeyStore
                 val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
                 val lyricsEnabled = prefs.getBoolean("ncm_lyrics_enabled", true)
+                val onlineCoverEnabled = prefs.getBoolean("online_cover_enabled", true)
+                val lyricMatchThreshold = prefs.getFloat("lyric_match_threshold", 0.72f).toDouble().coerceIn(0.5, 0.95)
                 val extraRoots = mutableListOf<File>()
                 if (lyricsEnabled) {
                     val standardDirs = listOf(
@@ -179,15 +182,37 @@ class ConversionService : Service() {
                     fetchJson = { NeteaseLyricHttp.fetchJson(it) },
                     open = { root, rel -> File(root, rel).takeIf { it.isFile }?.readBytes() },
                 )
-                val kugouLyrics = if (lyricsEnabled) {
-                    com.openconverter.app.engine.KugouLyricsFallback()
-                } else {
-                    null
-                }
+                val multiSourceLyrics: (suspend (String?, String?, String, Double?) -> String?)? = if (lyricsEnabled) {
+                    { title, artist, displayName, durationSec ->
+                        withContext(Dispatchers.IO) {
+                            com.openconverter.app.meta.MultiSourceMetaResolver.resolveLyric(
+                                title = title,
+                                artist = artist,
+                                filename = displayName,
+                                durationSec = durationSec,
+                                threshold = lyricMatchThreshold,
+                            )
+                        }
+                    }
+                } else null
+                val coverResolver: (suspend (String?, String?, String?, String, Double?) -> ByteArray?)? = if (onlineCoverEnabled) {
+                    { musicId, title, artist, displayName, durationSec ->
+                        withContext(Dispatchers.IO) {
+                            com.openconverter.app.meta.MultiSourceMetaResolver.resolveCoverBytes(
+                                musicId = musicId,
+                                title = title,
+                                artist = artist,
+                                filename = displayName,
+                                durationSec = durationSec,
+                                threshold = lyricMatchThreshold,
+                            )
+                        }
+                    }
+                } else null
                 val engine = ConversionEngine(
-                    DefaultDecoders.registry(kggKeys), ffmpeg, fs, sink, RealClock(),
+                    DefaultDecoders.registry(kggKeys, app.qqKeyClient, cacheDir), ffmpeg, fs, sink, RealClock(),
                     lyricResolver = lyricResolver,
-                    kugouLyrics = kugouLyrics,
+                    kugouLyrics = null,
                     syncMissingKggKeys = { missingKeyId ->
                         if (missingKeyId.isNotBlank()) {
                             kggKeys.tryResolveMissingKey(missingKeyId)
@@ -201,6 +226,8 @@ class ConversionService : Service() {
                             }
                         }
                     },
+                    multiSourceLyrics = multiSourceLyrics,
+                    coverResolver = coverResolver,
                 )
                 val history: HistoryPort = JsonHistoryStore(applicationContext.filesDir)
                 val results = engine.convertAll(
@@ -322,7 +349,7 @@ class ConversionService : Service() {
         const val EXTRA_BATCH_ID = "batch_id"
 
         private val PLAIN_INPUT_EXTS = setOf(
-            ".mp3", ".flac", ".wav", ".m4a", ".aac", ".ogg", ".opus",
+            ".mp3", ".flac", ".wav", ".m4a", ".m4s", ".aac", ".ogg", ".opus",
         )
 
         fun makeIntent(

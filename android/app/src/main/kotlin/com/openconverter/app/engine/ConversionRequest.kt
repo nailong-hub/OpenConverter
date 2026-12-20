@@ -34,4 +34,5 @@ data class FileResult(
     val error: String?,
     val skipped: Boolean = false,
     val cancelled: Boolean = false,
+    val warning: String? = null,
 )

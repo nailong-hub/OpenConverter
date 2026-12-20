@@ -16,7 +16,12 @@ async function fetchEkeyFromApi(songMid, fileMid, cookie, opts = {}) {
     else guid = '10000';
   }
 
-  const ext = fileMid.startsWith('F0') ? '.mflac' : '.mgg';
+  const ext = opts.rawFilename && /\.(mflac\d*|mgg\d*|mggl)$/i.test(opts.rawFilename)
+    ? opts.rawFilename.match(/\.(mflac\d*|mgg\d*|mggl)$/i)[0].toLowerCase()
+    : (fileMid.startsWith('F0') ? '.mflac' : '.mgg');
+  const targetFilename = opts.rawFilename && /\.(mflac\d*|mgg\d*|mggl)$/i.test(opts.rawFilename)
+    ? opts.rawFilename
+    : `${fileMid}${ext}`;
   const requestData = {
     comm: {
       cv: 4747474, ct: 24, format: 'json',
@@ -28,7 +33,7 @@ async function fetchEkeyFromApi(songMid, fileMid, cookie, opts = {}) {
       module: 'vkey.GetVkeyServer',
       method: 'CgiGetVkey',
       param: {
-        filename: [`${fileMid}${ext}`],
+        filename: [targetFilename],
         guid: guid,
         songmid: [songMid],
         songtype: [0],
@@ -420,9 +425,9 @@ function detectKey(buf) {
       if (tail.length >= 184) {
         const songMid = tail.toString('utf16le', 28, 88).replace(/\0+$/, '');
         const filename = tail.toString('utf16le', 88, 184).replace(/\0+$/, '');
-        const fileMid = filename.replace(/\.(mflac|mgg)$/i, '');
+        const fileMid = filename.replace(/\.(mflac\d*|mgg\d*|mggl)$/i, '');
         const audioLen = len - 16 - tailSize;
-        return { format: 'musicex', songMid, fileMid, audioOffset: 0, audioLen };
+        return { format: 'musicex', songMid, fileMid, rawFilename: filename, audioOffset: 0, audioLen };
       }
     }
     throw new Error('This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Please provide your QQ Music Cookie in Settings to unlock it.');
@@ -499,8 +504,8 @@ function detectKeyFromFd(fd, len) {
       if (tail.length >= 184) {
         const songMid = tail.toString('utf16le', 28, 88).replace(/\0+$/, '');
         const filename = tail.toString('utf16le', 88, 184).replace(/\0+$/, '');
-        const fileMid = filename.replace(/\.(mflac|mgg)$/i, '');
-        return { format: 'musicex', songMid, fileMid, audioOffset: 0, audioLen: len - 16 - tailSize };
+        const fileMid = filename.replace(/\.(mflac\d*|mgg\d*|mggl)$/i, '');
+        return { format: 'musicex', songMid, fileMid, rawFilename: filename, audioOffset: 0, audioLen: len - 16 - tailSize };
       }
     }
     throw new Error('This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Please provide your QQ Music Cookie in Settings to unlock it.');
@@ -634,7 +639,7 @@ async function decodeV2File(inputPath, outputDir, opts = {}) {
     if (detected) {
       ekey = detected.ekey;
       if (detected.format === 'musicex') {
-        ekey = await fetchEkeyFromApi(detected.songMid, detected.fileMid, opts.qqCookie, opts);
+        ekey = await fetchEkeyFromApi(detected.songMid, detected.fileMid, opts.qqCookie, { ...opts, rawFilename: detected.rawFilename });
         if (!ekey) {
           throw new Error('QQ Music VIP Cookie required (or cookie expired). Please log into QQ Music with a VIP account, play a VIP song, and click Settings -> Scan QQ Music Memory.');
         }

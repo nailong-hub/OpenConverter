@@ -31,6 +31,8 @@ class ConversionEngine(
     private val lyricResolver: LyricResolverPort? = null,
     private val kugouLyrics: KugouLyricsPort? = null,
     private val syncMissingKggKeys: (suspend (keyId: String) -> Boolean)? = null,
+    private val multiSourceLyrics: (suspend (title: String?, artist: String?, displayName: String, durationSec: Double?) -> String?)? = null,
+    private val coverResolver: (suspend (musicId: String?, title: String?, artist: String?, displayName: String, durationSec: Double?) -> ByteArray?)? = null,
 ) {
     suspend fun convertAll(
         req: ConversionRequest,
@@ -163,13 +165,49 @@ class ConversionEngine(
             }
             coroutineContext.ensureActive()
 
+            var cachedDurationSec: Double? = null
+            suspend fun probeDurationSec(): Double? {
+                cachedDurationSec?.let { return it }
+                val sec = when {
+                    inPath != null -> runCatching { ffmpeg.probeDurationMs(inPath!!) }.getOrNull()?.div(1000.0)
+                    audio != null -> runCatching {
+                        val tmp = fs.cachePath("probe_${i}.tmp")
+                        fs.cacheFile(tmp, audio!!)
+                        ffmpeg.probeDurationMs(tmp).also { fs.cleanup(tmp) }.div(1000.0)
+                    }.getOrNull()
+                    else -> null
+                }
+                cachedDurationSec = sec
+                return sec
+            }
+
             val lrc = resolveLrcOrNull(musicId)
-                ?: kugouFallbackOrNull(displayName, inPath, audio)
+                ?: if (multiSourceLyrics != null) {
+                    try {
+                        multiSourceLyrics.invoke(tags["title"], tags["artist"], displayName, probeDurationSec())
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        null
+                    }
+                } else {
+                    kugouFallbackOrNull(displayName, inPath, audio)
+                }
+            if (cover == null && coverResolver != null && req.targetFormat.lowercase() in COVER_CAPABLE_FORMATS) {
+                cover = try {
+                    coverResolver.invoke(musicId, tags["title"], tags["artist"], displayName, probeDurationSec())
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    null
+                }
+            }
             val canEmbedLyrics = !lrc.isNullOrBlank() && req.targetFormat.lowercase() in EMBED_LYRICS_FORMATS
             // Direct write if format already matches, no bitrate change, and no tags/cover/lyrics sidecar.
             val hasSidecar = tags.isNotEmpty() || cover != null || canEmbedLyrics
             if (srcFormatExt == req.targetFormat && req.bitrate == null && !hasSidecar) {
                 val outName = outName(displayName, req.targetFormat, decoderMatch?.encryptedExtension)
+                val flacWarning = checkFlacWarning(srcFormatExt, if (streamedToCache) inPath else null, audio)
                 val outDocUri = if (streamedToCache) {
                     fs.writeOutputFromCache(
                         req.outputFolderUri, outName, mimeFor(req.targetFormat), requireNotNull(inPath),
@@ -182,7 +220,7 @@ class ConversionEngine(
                 publishedAudio = outDocUri
                 writeSiblingLrc(req.outputFolderUri, displayName, req.targetFormat, decoderMatch?.encryptedExtension, lrc)
                 sink.onFileDone(i, outDocUri)
-                return FileResult(i, uri, outDocUri, null)
+                return FileResult(i, uri, outDocUri, null, warning = flacWarning)
             }
 
             // Transcode subroutine
@@ -212,7 +250,8 @@ class ConversionEngine(
                     metaPath = null
                 }
             }
-            val copyAudio = srcFormatExt == req.targetFormat && req.bitrate == null
+            val copyAudio = (srcFormatExt == req.targetFormat && req.bitrate == null) ||
+                (isPlain && srcFormatExt == "m4s" && req.targetFormat.equals("m4a", ignoreCase = true))
             val inputPath = requireNotNull(inPath)
             val outputPath = requireNotNull(outPath)
             var r = ffmpeg.execute(
@@ -245,6 +284,7 @@ class ConversionEngine(
                 sink.onFileError(i, msg)
                 return FileResult(i, uri, null, msg)
             }
+            val flacWarning = checkFlacWarning(req.targetFormat.lowercase(), outputPath, null)
             val outDocUri = fs.writeOutputFromCache(
                 req.outputFolderUri,
                 outName(displayName, req.targetFormat, decoderMatch?.encryptedExtension),
@@ -254,7 +294,7 @@ class ConversionEngine(
             publishedAudio = outDocUri
             writeSiblingLrc(req.outputFolderUri, displayName, req.targetFormat, decoderMatch?.encryptedExtension, lrc)
             sink.onFileDone(i, outDocUri)
-            return FileResult(i, uri, outDocUri, null)
+            return FileResult(i, uri, outDocUri, null, warning = flacWarning)
         } catch (ce: CancellationException) {
             publishedAudio?.let { fs.deleteOutput(it) }
             throw ce
@@ -341,8 +381,20 @@ class ConversionEngine(
         return ex is CancellationException || ex is InterruptedException
     }
 
+    private fun checkFlacWarning(format: String, filePath: String?, bytes: ByteArray?): String? {
+        if (!format.equals("flac", ignoreCase = true)) return null
+        val check = when {
+            filePath != null -> java.io.File(filePath).takeIf { it.exists() }
+                ?.let { runCatching { com.openconverter.app.ffmpeg.FlacVerifier.inspectFile(it) }.getOrNull() }
+            bytes != null -> com.openconverter.app.ffmpeg.FlacVerifier.inspect(bytes)
+            else -> null
+        } ?: return null
+        return if (!check.ok) "FLAC 结构异常（${check.reason}），请检查播放完整性" else null
+    }
+
     private companion object {
         val EMBED_LYRICS_FORMATS = setOf("mp3", "flac", "m4a")
+        val COVER_CAPABLE_FORMATS = setOf("mp3", "flac", "m4a")
     }
 }
 

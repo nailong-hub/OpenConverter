@@ -48,7 +48,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val settingsVm: SettingsViewModel by viewModels {
-        SettingsViewModel.Factory((application as OpenConverterApp).kggKeyStore)
+        val app = application as OpenConverterApp
+        SettingsViewModel.Factory(app.kggKeyStore, app.qqCredentialStore)
     }
 
     override fun attachBaseContext(newBase: Context) {

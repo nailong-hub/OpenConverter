@@ -86,6 +86,41 @@ object KugouLyricHttp {
         return downloadLyric(best.id, best.accesskey, timeoutMs)
     }
 
+    fun searchSongsByKeyword(keyword: String, timeoutMs: Int = DEFAULT_TIMEOUT_MS): List<TrackCandidate> {
+        val kw = keyword.trim()
+        if (kw.isEmpty()) return emptyList()
+        val encoded = URLEncoder.encode(kw, "UTF-8")
+        val response = httpGet(
+            "https://songsearch.kugou.com/song_search_v2?keyword=$encoded&page=1&pagesize=5&platform=WebFilter",
+            timeoutMs,
+        ) ?: return emptyList()
+        if (response.status !in 200..299) return emptyList()
+        return try {
+            val json = JSONObject(response.body)
+            if (json.optInt("status") != 1) return emptyList()
+            val arr = json.optJSONObject("data")?.optJSONArray("lists") ?: return emptyList()
+            (0 until arr.length()).mapNotNull { i ->
+                val item = arr.optJSONObject(i) ?: return@mapNotNull null
+                val hash = item.optString("FileHash").ifBlank { item.optString("HQFileHash") }
+                if (hash.isBlank()) return@mapNotNull null
+                val rawImg = item.optString("Image")
+                    .takeIf { it.isNotBlank() }
+                    ?.replace("{size}", "400")
+                    ?.replace(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+                val dur = item.optDouble("Duration", 0.0).takeIf { it > 0.0 }
+                TrackCandidate(
+                    id = hash,
+                    title = item.optString("SongName").replace(Regex("<[^>]+>"), ""),
+                    artist = item.optString("SingerName").replace(Regex("<[^>]+>"), ""),
+                    durationSec = dur,
+                    coverUrl = rawImg,
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     fun searchCandidatesByKeyword(keyword: String, timeoutMs: Int = DEFAULT_TIMEOUT_MS): List<Candidate> {
         val kw = keyword.trim()
         if (kw.isEmpty()) return emptyList()

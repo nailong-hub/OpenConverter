@@ -42,6 +42,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -62,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.openconverter.app.R
 import com.openconverter.app.ui.theme.OcBackground
@@ -84,6 +87,10 @@ fun SettingsScreen(
     val prefs = remember { ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE) }
     var autoSyncEnabled by remember { mutableStateOf(prefs.getBoolean("auto_sync_kugou", true)) }
     var ncmLyricsEnabled by remember { mutableStateOf(prefs.getBoolean("ncm_lyrics_enabled", true)) }
+    var onlineCoverEnabled by remember { mutableStateOf(prefs.getBoolean("online_cover_enabled", true)) }
+    var lyricThreshold by remember { mutableStateOf(prefs.getFloat("lyric_match_threshold", 0.72f)) }
+    var showThresholdMenu by remember { mutableStateOf(false) }
+    var qqCookieDraft by remember { mutableStateOf("") }
 
     val keySourcePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.importKggKeys(it.toString()) }
@@ -127,32 +134,200 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                stringResource(R.string.settings_ncm_lyrics_description),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            )
+                            Switch(
+                                checked = ncmLyricsEnabled,
+                                onCheckedChange = {
+                                    ncmLyricsEnabled = it
+                                    prefs.edit().putBoolean("ncm_lyrics_enabled", it).apply()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = OcOnPrimary,
+                                    checkedTrackColor = OcPrimary,
+                                    uncheckedThumbColor = Color(0xFFE0E0E0),
+                                    uncheckedTrackColor = Color(0xFF333333),
+                                ),
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                stringResource(R.string.settings_online_cover_label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            )
+                            Switch(
+                                checked = onlineCoverEnabled,
+                                onCheckedChange = {
+                                    onlineCoverEnabled = it
+                                    prefs.edit().putBoolean("online_cover_enabled", it).apply()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = OcOnPrimary,
+                                    checkedTrackColor = OcPrimary,
+                                    uncheckedThumbColor = Color(0xFFE0E0E0),
+                                    uncheckedTrackColor = Color(0xFF333333),
+                                ),
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                stringResource(R.string.settings_lyric_threshold_label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Box {
+                                val thresholdText = when {
+                                    lyricThreshold <= 0.61f -> stringResource(R.string.settings_lyric_threshold_loose)
+                                    lyricThreshold >= 0.84f -> stringResource(R.string.settings_lyric_threshold_strict)
+                                    else -> stringResource(R.string.settings_lyric_threshold_balanced)
+                                }
+                                Text(
+                                    text = thresholdText,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable { showThresholdMenu = true },
+                                )
+                                DropdownMenu(
+                                    expanded = showThresholdMenu,
+                                    onDismissRequest = { showThresholdMenu = false },
+                                ) {
+                                    listOf(
+                                        0.60f to R.string.settings_lyric_threshold_loose,
+                                        0.72f to R.string.settings_lyric_threshold_balanced,
+                                        0.85f to R.string.settings_lyric_threshold_strict,
+                                    ).forEach { (value, labelRes) ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(labelRes)) },
+                                            onClick = {
+                                                lyricThreshold = value
+                                                prefs.edit().putFloat("lyric_match_threshold", value).apply()
+                                                showThresholdMenu = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Text(
+                    stringResource(R.string.settings_qq_cookie_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
+                )
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                if (s.qqCookieMasked.isNotEmpty()) s.qqCookieMasked else stringResource(R.string.settings_qq_cookie_empty),
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            )
+                            Text(
+                                stringResource(R.string.settings_qq_ekey_count, s.qqEkeyCount),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (s.qqCookieMasked.isNotEmpty()) OcPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Text(
-                            stringResource(R.string.settings_ncm_lyrics_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            stringResource(R.string.settings_qq_cookie_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Switch(
-                            checked = ncmLyricsEnabled,
-                            onCheckedChange = {
-                                ncmLyricsEnabled = it
-                                prefs.edit().putBoolean("ncm_lyrics_enabled", it).apply()
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = OcOnPrimary,
-                                checkedTrackColor = OcPrimary,
-                                uncheckedThumbColor = Color(0xFFE0E0E0),
-                                uncheckedTrackColor = Color(0xFF333333),
-                            ),
+                        OutlinedTextField(
+                            value = qqCookieDraft,
+                            onValueChange = { qqCookieDraft = it },
+                            label = { Text(stringResource(R.string.settings_qq_cookie_hint)) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                        s.qqCookieMessage?.let { msg ->
+                            Text(msg, style = MaterialTheme.typography.bodySmall, color = OcPrimary)
+                        }
+                        s.qqCookieError?.let { err ->
+                            Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = {
+                                    val value = qqCookieDraft.trim()
+                                    if (value.isNotEmpty()) {
+                                        viewModel.saveQqCookie(value)
+                                        qqCookieDraft = ""
+                                    }
+                                },
+                                enabled = qqCookieDraft.isNotBlank(),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = OcPrimary, contentColor = OcOnPrimary),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(stringResource(R.string.settings_qq_cookie_save))
+                            }
+                            if (s.qqCookieMasked.isNotEmpty()) {
+                                OutlinedButton(
+                                    onClick = { viewModel.clearQqCookie() },
+                                    shape = CircleShape,
+                                ) {
+                                    Text(stringResource(R.string.settings_qq_cookie_clear))
+                                }
+                            }
+                        }
                     }
                 }
             }

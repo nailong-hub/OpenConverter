@@ -138,11 +138,51 @@ async function fetchKugouLyricByTags({ title, artist, durationSec } = {}, opts =
   return downloadKugouLyric(best.id, best.accesskey, opts);
 }
 
+/**
+ * Search songs via KuGou's WebFilter endpoint (`songsearch.kugou.com/song_search_v2`).
+ * Verified live on 2026-12-20: `lyrics.kugou.com/search?keyword=...` now returns
+ * empty candidates for popular Chinese tracks, while `song_search_v2` returns
+ * `FileHash`, `Duration`, and `Image` template (`{size}` -> 400).
+ */
+async function searchKugouSongsByKeyword(keyword, opts = {}) {
+  const kw = String(keyword || '').trim();
+  if (!kw) return [];
+  const fetchImpl = opts.fetchImpl || defaultFetchImpl;
+  const url = `https://songsearch.kugou.com/song_search_v2?keyword=${encodeURIComponent(kw)}&page=1&pagesize=5&platform=WebFilter`;
+  try {
+    const res = await fetchImpl(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      timeoutMs: opts.timeoutMs || DEFAULT_TIMEOUT,
+      signal: opts.signal,
+    });
+    if (!res || res.status < 200 || res.status > 299 || !res.body) return [];
+    const data = JSON.parse(res.body);
+    const lists = data?.data?.lists;
+    if (data?.status !== 1 || !Array.isArray(lists)) return [];
+    return lists.map((item) => {
+      const hash = item.FileHash || item.HQFileHash || item.SQFileHash || '';
+      const rawImg = item.Image ? String(item.Image).replace('{size}', '400').replace(/^http:\/\//i, 'https://') : null;
+      return {
+        hash,
+        title: String(item.SongName || '').replace(/<[^>]+>/g, ''),
+        artist: String(item.SingerName || '').replace(/<[^>]+>/g, ''),
+        durationSec: Number(item.Duration) || null,
+        albumId: item.AlbumID || null,
+        coverUrl: rawImg,
+      };
+    }).filter((x) => x.hash || x.title);
+  } catch (err) {
+    if (opts.signal?.aborted) throw new Error('aborted');
+    return [];
+  }
+}
+
 module.exports = {
   searchKugouCandidate,
   downloadKugouLyric,
   fetchKugouLyricByHash,
   searchKugouCandidatesByKeyword,
+  searchKugouSongsByKeyword,
   fetchKugouLyricByTags,
   defaultFetchImpl,
 };

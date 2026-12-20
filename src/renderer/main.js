@@ -57,6 +57,13 @@ const TRANSLATIONS = {
     ekey_placeholder: 'EKey',
     btn_save: 'Save',
     btn_browse: 'Browse',
+    btn_update_ytdlp: 'Update yt-dlp',
+    online_cover_title: 'Fetch cover fallback',
+    lyric_threshold_label: 'Match threshold',
+    warn_flac_repaired: 'FLAC tail anomaly repaired losslessly ({reason})',
+    warn_flac_corrupt: 'FLAC integrity check warned ({reason})',
+    toast_ytdlp_updated: 'yt-dlp updated to {version} (SHA-256 verified)',
+    toast_ytdlp_latest: 'yt-dlp is already up to date ({version})',
     qq_cookie_placeholder: 'Cookie',
     btn_scan_qq_memory: 'Scan',
     ekey_hint: 'Only .mflac / .mgg. Scan while QQ Music is open.',
@@ -149,7 +156,7 @@ const TRANSLATIONS = {
     time_hours_ago: '{hours}h ago',
     time_days_ago: '{days}d ago',
     ncm_lyrics_title: 'Fetch lyrics',
-    ncm_lyrics_hint: 'NetEase tracks sync lyrics by default. No audio is uploaded.',
+    ncm_lyrics_hint: 'NetEase -> KuGou -> QQ fallback for lyrics & covers (threshold-gated). Connects directly to platforms; no audio or credentials uploaded.',
     kgg_panel_title: 'KuGou Music KGG Settings (required for .kgg / .kgg.flac)',
     kgg_autoscan_label: 'Auto scan',
     kgg_scan_now_btn: 'Scan now',
@@ -185,6 +192,13 @@ const TRANSLATIONS = {
     ekey_placeholder: 'EKey',
     btn_save: '保存',
     btn_browse: '浏览',
+    btn_update_ytdlp: '在线更新',
+    online_cover_title: '缺失封面时联网补全',
+    lyric_threshold_label: '模糊匹配阈值',
+    warn_flac_repaired: '检测到 FLAC 尾部异常，已无损重建修复（{reason}）',
+    warn_flac_corrupt: 'FLAC 完整性校验异常（{reason}），建议核验输出播放',
+    toast_ytdlp_updated: 'yt-dlp 已更新至 {version}（SHA-256 校验通过）',
+    toast_ytdlp_latest: 'yt-dlp 已是最新版本（{version}）',
     qq_cookie_placeholder: 'Cookie',
     btn_scan_qq_memory: '扫描',
     ekey_hint: '仅 .mflac / .mgg 需要。QQ 音乐开着时可以扫描。',
@@ -254,7 +268,7 @@ const TRANSLATIONS = {
     ytdlp_panel_title: '链接解析（yt-dlp，可选）',
     ytdlp_path_placeholder: 'yt-dlp 路径（可选；用于 YouTube 链接）',
     ytdlp_cookies_placeholder: 'cookies.txt 路径（可选；登录所需视频用）',
-    ytdlp_hint: '仅供 YouTube 链接解析使用（留空则走系统 PATH）。仅处理有权访问的内容，不绕过付费/会员/地区/DRM；Cookie 仅存本机并直连平台，绝不上传。',
+    ytdlp_hint: '仅供 YouTube 链接解析使用（留空则走系统 PATH）。仅处理有权访问的内容，不绕过付费墙/订阅权限/地区限制/DRM；Cookie 仅存本机并直连平台，绝不上传。',
     status_ready: '就绪',
     status_queued: '等待中',
     status_download: '下载中',
@@ -262,7 +276,7 @@ const TRANSLATIONS = {
     status_encode: '转码中',
     link_resolve: '解析',
     link_add_selected: '加入队列',
-    link_compliance: '仅供个人学习与已授权内容使用；不绕过 DRM 与付费限制。',
+    link_compliance: '仅供个人学习与有权访问的内容使用；不绕过 DRM 与付费限制。',
     link_platform_bilibili: '哔哩哔哩',
     link_platform_youtube: 'YouTube',
     toast_link_added: '已从链接加入 {count} 项',
@@ -277,7 +291,7 @@ const TRANSLATIONS = {
     time_hours_ago: '{hours} 小时前',
     time_days_ago: '{days} 天前',
     ncm_lyrics_title: '获取歌词',
-    ncm_lyrics_hint: '网易云曲目默认同步歌词，可关闭。不上传音频。',
+    ncm_lyrics_hint: '离线优先，在线按网易云 → 酷狗 → QQ 三源回退匹配歌词与封面（低于阈值跳过，宁缺毋滥）。仅传曲目元数据直连平台，不上传音频。',
     kgg_panel_title: '酷狗音乐 KGG 设置 (解密 .kgg / .kgg.flac 必需)',
     kgg_autoscan_label: '自动扫描',
     kgg_scan_now_btn: '立即扫描',
@@ -458,6 +472,10 @@ async function init() {
   if (cfg.ytdlpCookiesPath) $('ytdlp-cookies-input').value = cfg.ytdlpCookiesPath;
   $('kgg-autoscan-checkbox').checked = !!cfg.kggAutoScan;
   $('ncm-lyrics-enabled').checked = cfg.ncmLyricsEnabled !== false;
+  if ($('online-cover-enabled')) $('online-cover-enabled').checked = cfg.onlineCoverEnabled !== false;
+  if ($('lyric-threshold-select') && cfg.lyricMatchThreshold != null) {
+    $('lyric-threshold-select').value = Number(cfg.lyricMatchThreshold).toFixed(2);
+  }
   const reduceBoxInit = $('reduce-motion-checkbox');
   if (reduceBoxInit) reduceBoxInit.checked = state.reduceMotion;
   $('auto-clear-checkbox').checked = state.autoClearDone;
@@ -541,6 +559,16 @@ function bindEvents() {
     });
     if (r?.path) $('ytdlp-cookies-input').value = r.path;
   });
+  $('ytdlp-update-btn').addEventListener('click', () => withBusy($('ytdlp-update-btn'), async () => {
+    const info = await api.invoke('ytdlp:checkUpdate');
+    if (!info.hasUpdate) {
+      toast(t('toast_ytdlp_latest', { version: info.latest }), 'ok');
+      return;
+    }
+    const res = await api.invoke('ytdlp:update');
+    $('ytdlp-path-input').value = res.path;
+    toast(t('toast_ytdlp_updated', { version: res.version }), 'ok', 5000);
+  }));
   $('ytdlp-save-btn').addEventListener('click', async () => {
     const btn = $('ytdlp-save-btn');
     try {
@@ -588,6 +616,12 @@ function bindEvents() {
 
   $('ncm-lyrics-enabled').addEventListener('change', (e) => {
     api.invoke('config:set', { patch: { ncmLyricsEnabled: e.target.checked } });
+  });
+  if ($('online-cover-enabled')) $('online-cover-enabled').addEventListener('change', (e) => {
+    api.invoke('config:set', { patch: { onlineCoverEnabled: e.target.checked } });
+  });
+  if ($('lyric-threshold-select')) $('lyric-threshold-select').addEventListener('change', (e) => {
+    api.invoke('config:set', { patch: { lyricMatchThreshold: parseFloat(e.target.value) || 0.72 } });
   });
 
   // KGG Settings (KuGou)
@@ -964,7 +998,9 @@ function renderQueueItem(f, node) {
   if (f.status === 'error' && f.errorCode) subEl.title = `诊断码：${f.errorCode}`;
   if (f.warning) {
     subEl.textContent += ' ⚠';
-    subEl.title = t('warn_truncated', { out: f.warning.outSec, inSec: f.warning.inSec });
+    if (f.warning.code === 'flac_repaired') subEl.title = t('warn_flac_repaired', { reason: f.warning.reason || 'tail' });
+    else if (f.warning.code === 'flac_tail_corrupt') subEl.title = t('warn_flac_corrupt', { reason: f.warning.reason || 'tail' });
+    else subEl.title = t('warn_truncated', { out: f.warning.outSec, inSec: f.warning.inSec });
   }
   const fill = node.querySelector('.progress-fill');
   const indeterminate = f.status === 'decrypt' || f.status === 'queued';

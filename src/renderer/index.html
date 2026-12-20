@@ -213,6 +213,7 @@
                          data-i18n="ytdlp_cookies_placeholder"
                          autocomplete="off" spellcheck="false" />
                   <button id="ytdlp-cookies-browse-btn" class="btn btn-secondary" data-i18n="btn_browse">Browse</button>
+                  <button id="ytdlp-update-btn" class="btn btn-secondary" data-i18n="btn_update_ytdlp">Update yt-dlp</button>
                 </div>
                 <p class="settings-hint" data-i18n="ytdlp_hint">
                   Only used for YouTube links. Leave empty to use yt-dlp from PATH. The cookies file stays on this machine — never uploaded.
@@ -230,6 +231,18 @@
                     <input type="checkbox" id="ncm-lyrics-enabled" class="oc-select-proxy" aria-hidden="true" tabindex="-1" checked />
                   </span>
                 </label>
+                <label class="row between">
+                  <span data-i18n="online_cover_title">Fetch album cover fallback</span>
+                  <input type="checkbox" id="online-cover-enabled" class="switch" checked />
+                </label>
+                <div class="row between">
+                  <span data-i18n="lyric_threshold_label">Match threshold</span>
+                  <select id="lyric-threshold-select" class="text-input" style="max-width:160px">
+                    <option value="0.60">宽松 (0.60)</option>
+                    <option value="0.72" selected>默认 (0.72)</option>
+                    <option value="0.85">严格 (0.85)</option>
+                  </select>
+                </div>
                 <p class="settings-hint" data-i18n="ncm_lyrics_hint">When converting NetEase tracks, match lyrics and write them into the output. On by default: requests the song id from NetEase. No audio is uploaded. Can be turned off.</p>
               </div>
             </div>

@@ -1,0 +1,113 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const qmc = require('../src/decoders/qmc');
+
+function makeValidFlacPayload(size = 512) {
+  const buf = Buffer.alloc(size, 0xaa);
+  Buffer.from('fLaC', 'ascii').copy(buf, 0);
+  buf[4] = 0x80; // last block, STREAMINFO
+  buf[5] = 0x00;
+  buf[6] = 0x00;
+  buf[7] = 34;
+  return buf;
+}
+
+function buildMusicexTail(songMid, filename, extraSize = 0) {
+  const tailSize = 184 + extraSize;
+  const tail = Buffer.alloc(tailSize, 0);
+  Buffer.from(songMid, 'utf16le').copy(tail, 28, 0, Math.min(60, Buffer.byteLength(songMid, 'utf16le')));
+  Buffer.from(filename, 'utf16le').copy(tail, 88, 0, Math.min(96, Buffer.byteLength(filename, 'utf16le')));
+  const footer = Buffer.alloc(16, 0);
+  footer.writeUInt32LE(tailSize, 0);
+  Buffer.from('musicex\0', 'latin1').copy(footer, 8);
+  return Buffer.concat([tail, footer]);
+}
+
+test('qmc musicex: preserves _L / variant filenames when fetching ekey', async () => {
+  const cases = [
+    { songMid: '0039MnYb0qxYhV', rawFilename: 'F0000039MnYb0qxYhV.mflac', ext: '.mflac' },
+    { songMid: '0039MnYb0qxYhV', rawFilename: 'F0000039MnYb0qxYhV_L.mflac', ext: '.mflac' },
+    { songMid: '0039MnYb0qxYhV', rawFilename: 'F0000039MnYb0qxYhV.mflac2', ext: '.mflac2' },
+    { songMid: '001AbCdEfGhIjK', rawFilename: 'O600001AbCdEfGhIjK.mgg', ext: '.mgg' },
+    { songMid: '001AbCdEfGhIjK', rawFilename: 'O600001AbCdEfGhIjK.mggl', ext: '.mggl' },
+  ];
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-musicex-'));
+  const origFetch = global.fetch;
+  try {
+    for (const c of cases) {
+      const seenFilenames = [];
+      const plain = makeValidFlacPayload(1024);
+      const ekeyRaw = Buffer.alloc(64, 0x33).toString('base64');
+      // Encrypt plain with qmc.decryptV2Buffer (XOR/RC4 is symmetric).
+      const encAudio = qmc.decryptV2Buffer(plain, ekeyRaw);
+      const fileBytes = Buffer.concat([encAudio, buildMusicexTail(c.songMid, c.rawFilename)]);
+      const inPath = path.join(tmpDir, `${c.rawFilename}`);
+      fs.writeFileSync(inPath, fileBytes);
+
+      global.fetch = async (url, init) => {
+        const body = JSON.parse(init.body);
+        seenFilenames.push(body.req_1.param.filename[0]);
+        assert.strictEqual(url, 'https://u.y.qq.com/cgi-bin/musicu.fcg');
+        assert.strictEqual(body.req_1.param.songmid[0], c.songMid);
+        assert.strictEqual(body.req_1.param.uin, '123456789');
+        return {
+          json: async () => ({
+            req_1: { data: { midurlinfo: [{ ekey: ekeyRaw }] } },
+          }),
+        };
+      };
+
+      const outDir = path.join(tmpDir, `out-${c.rawFilename.replace(/\W/g, '_')}`);
+      const res = await qmc.decodeFile(inPath, outDir, {
+        qqCookie: 'qqmusic_uin=123456789; qqmusic_guid=99887766; qqmusic_key=fake',
+      });
+      assert.deepStrictEqual(seenFilenames, [c.rawFilename]);
+      assert.strictEqual(res.format, 'flac');
+      assert.ok(fs.readFileSync(res.outputPath).equals(plain));
+    }
+  } finally {
+    global.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('qmc musicex: without cookie throws actionable message', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-musicex-nocookie-'));
+  try {
+    const inPath = path.join(tmpDir, 'song.mflac');
+    fs.writeFileSync(inPath, Buffer.concat([makeValidFlacPayload(128), buildMusicexTail('0039MnYb0qxYhV', 'F0000039MnYb0qxYhV.mflac')]));
+    await assert.rejects(
+      qmc.decodeFile(inPath, path.join(tmpDir, 'out'), {}),
+      /Cookie/i,
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('qmc STag tail without key asks for redacted head/tail sample only', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-stag-tail-'));
+  try {
+    const inPath = path.join(tmpDir, 'sample.mflac');
+    const buf = Buffer.alloc(128, 0x11);
+    Buffer.from('STag', 'ascii').copy(buf, buf.length - 4);
+    fs.writeFileSync(inPath, buf);
+    await assert.rejects(
+      qmc.decodeFile(inPath, path.join(tmpDir, 'out'), {}),
+      (err) => {
+        assert.match(err.message, /脱敏样本/);
+        assert.match(err.message, /勿提交完整版权音频/);
+        assert.doesNotMatch(err.message, /Issue #7/i);
+        return true;
+      },
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -18,12 +18,14 @@ const decoders = require('../decoders');
 const ffmpeg = require('./ffmpeg');
 const { resolveLrc } = require('./netease-lyric-resolve');
 const kugouLyric = require('./kugou-lyric-http');
+const multiSourceMeta = require('./multi-source-meta');
+const flacRepair = require('./flac-repair');
 const { writeFfmetadata } = require('./ffmetadata');
 
 const EMBED_LYRICS_FORMATS = new Set(['mp3', 'flac', 'm4a']);
 
-// Plain (non-encrypted) audio containers we accept as input.
-const PLAIN_AUDIO_EXTS = new Set(['.mp3', '.flac', '.wav', '.m4a', '.aac', '.ogg', '.opus']);
+// Plain (non-encrypted) audio containers we accept as input (incl. Bilibili DASH .m4s).
+const PLAIN_AUDIO_EXTS = new Set(['.mp3', '.flac', '.wav', '.m4a', '.m4s', '.aac', '.ogg', '.opus']);
 
 const WORKER_PATH = path.join(__dirname, 'decode-worker.js');
 
@@ -115,19 +117,28 @@ async function convertOne(job) {
       catch { /* Audio is committed; a lyric sidecar failure leaves it usable. */ }
     }
     job.onProgress?.({ stage: 'done', percent: 100 });
-    // Silent-truncation guard: when the transcode produced noticeably less
-    // audio than the input declares, surface it instead of failing quietly
-    // (truncated/corrupt sources decode "successfully" but short).
-    let warning = null;
+    // Silent-truncation guard + FLAC tail integrity check/lossless repair.
+    let warning = result.warning || null;
     try {
-      if (path.resolve(outputPath) !== path.resolve(job.inputPath)) {
+      if (result.format === 'flac' && fs.existsSync(outputPath)) {
+        const repairRes = await flacRepair.verifyAndRepairFlac(outputPath, { ffmpegBin: job.ffmpegBin, signal: job.signal });
+        if (repairRes.status === 'repaired') {
+          warning = { code: 'flac_repaired', reason: repairRes.reason };
+        } else if (repairRes.status === 'corrupt') {
+          warning = { code: 'flac_tail_corrupt', reason: repairRes.reason };
+        }
+      }
+      if (!warning && path.resolve(outputPath) !== path.resolve(job.inputPath)) {
         const inSec = await ffmpeg.probeDuration(job.inputPath, { ffprobeBin: job.ffprobeBin });
         const outSec = await ffmpeg.probeDuration(outputPath, { ffprobeBin: job.ffprobeBin });
         if (inSec > 0 && outSec > 0 && outSec < inSec * 0.9) {
           warning = { code: 'truncated_output', inSec: Math.round(inSec), outSec: Math.round(outSec) };
         }
       }
-    } catch { /* duration probe is best-effort */ }
+    } catch (err) {
+      if (err.message === 'aborted') throw err;
+      /* duration/integrity probe is best-effort */
+    }
     return { ...result, outputPath, warning };
   } finally {
     fs.rmSync(stagingDir, { recursive: true, force: true });
@@ -135,7 +146,7 @@ async function convertOne(job) {
 }
 
 async function convertStaged(job) {
-  const { inputPath, outputDir, format = 'mp3', quality = '320k', decodeOpts = {}, signal, ffmpegBin, ffprobeBin, ncmLyricsDir, ncmLyricsEnabled, fetchJson, listRoots, kugouFetch } = job;
+  const { inputPath, outputDir, format = 'mp3', quality = '320k', decodeOpts = {}, signal, ffmpegBin, ffprobeBin, ncmLyricsDir, ncmLyricsEnabled, onlineCoverEnabled, lyricMatchThreshold, fetchJson, listRoots, kugouFetch, multiSourceFetch } = job;
   const onProgress = job.onProgress || (() => {});
   const started = Date.now();
   fs.mkdirSync(outputDir, { recursive: true });
@@ -151,8 +162,13 @@ async function convertStaged(job) {
   const finish = (outputPath, reencoded) => ({ outputPath, format, durationMs: Date.now() - started, reencoded });
 
   // Path 1: plain audio. Same container → straight copy (never lossy
-  // re-encode an mp3 into an mp3); otherwise re-encode.
+  // re-encode an mp3 into an mp3); `.m4s` (DASH fMP4) is remuxed to `.m4a`
+  // losslessly via `-c:a copy` when target is m4a, else transcoded.
   if (!decoders.pickDecoder(inputPath) && PLAIN_AUDIO_EXTS.has(ext)) {
+    if (ext === '.m4s' && format === 'm4a') {
+      await ffmpeg.run(inputPath, targetPath, { ...ffmpegOpts, copyAudio: true });
+      return finish(targetPath, false);
+    }
     if (ext.slice(1) === format) {
       if (path.resolve(inputPath) !== path.resolve(targetPath)) fs.copyFileSync(inputPath, targetPath);
       return finish(targetPath, false);
@@ -174,7 +190,8 @@ async function convertStaged(job) {
     throw new Error(`Decryption failed: ${e.message}`);
   }
   const decryptedPath = decoded.outputPath;
-  const coverPath = decoded.coverPath || null;
+  let coverPath = decoded.coverPath || null;
+  let fetchedCoverPath = null;
   const tags = decoded.tags || null;
   const decryptedExt = path.extname(decryptedPath).slice(1).toLowerCase();
 
@@ -207,29 +224,84 @@ async function convertStaged(job) {
       } catch {}
     }
   }
-  if (!lrc && ncmLyricsEnabled !== false && decoded.tags && decoded.tags.title) {
-    // KuGou keyword fallback (round-2 client, wired here 2026-11-13).
-    // Keyword ranking is loose — first hit may be a remix — so the audio
-    // duration is probed and the nearest candidate wins. Same best-effort
-    // contract as the NetEase path: failure never blocks the conversion.
+  let probedDurationSec = null;
+  const ensureDuration = async () => {
+    if (probedDurationSec !== null) return probedDurationSec;
     try {
-      let durationSec = null;
+      probedDurationSec = await ffmpeg.probeDuration(decryptedPath, { ffprobeBin, signal });
+    } catch (err) {
+      if (err.message === 'aborted') throw err;
+      probedDurationSec = 0;
+    }
+    return probedDurationSec;
+  };
+  const artistStr = tags && tags.artist
+    ? (Array.isArray(tags.artist) ? tags.artist.map((a) => (Array.isArray(a) ? a[0] : a)).join('/') : String(tags.artist))
+    : '';
+  const threshold = Number.isFinite(Number(lyricMatchThreshold)) ? Number(lyricMatchThreshold) : undefined;
+
+  if (!lrc && ncmLyricsEnabled !== false && tags && tags.title) {
+    // Legacy injected kugouFetch test seam stays intact when provided.
+    if (kugouFetch) {
       try {
-        durationSec = await ffmpeg.probeDuration(decryptedPath, { ffprobeBin, signal });
-      } catch (err) {
-        if (err.message === 'aborted') throw err;
-        durationSec = null;
+        const durationSec = await ensureDuration();
+        lrc = await kugouLyric.fetchKugouLyricByTags(
+          { title: tags.title, artist: artistStr, durationSec },
+          { signal, fetchImpl: kugouFetch },
+        );
+      } catch (error) {
+        if (signal?.aborted) throw new Error('aborted');
+        lrc = null;
       }
-      const artist = Array.isArray(decoded.tags.artist)
-        ? decoded.tags.artist.map((a) => (Array.isArray(a) ? a[0] : a)).join('/')
-        : decoded.tags.artist;
-      lrc = await kugouLyric.fetchKugouLyricByTags(
-        { title: decoded.tags.title, artist, durationSec },
-        { signal, fetchImpl: kugouFetch },
+    } else {
+      try {
+        const durationSec = await ensureDuration();
+        const hit = await multiSourceMeta.resolveMultiSourceLyric(
+          { title: tags.title, artist: artistStr, filename: path.basename(inputPath), durationSec },
+          { signal, threshold, neteaseFetch: multiSourceFetch?.netease, kugouFetch: multiSourceFetch?.kugou, qqFetch: multiSourceFetch?.qq },
+        );
+        if (hit?.lrc) lrc = hit.lrc;
+      } catch (error) {
+        if (signal?.aborted) throw new Error('aborted');
+        lrc = null;
+      }
+    }
+  } else if (!lrc && ncmLyricsEnabled !== false && !kugouFetch && (!tags || !tags.title)) {
+    // No tags exposed by decoder (e.g. QMC/KGM/KWM/KGG/UC): fuzzy-match from filename + duration.
+    try {
+      const durationSec = await ensureDuration();
+      const hit = await multiSourceMeta.resolveMultiSourceLyric(
+        { filename: path.basename(inputPath), durationSec },
+        { signal, threshold, neteaseFetch: multiSourceFetch?.netease, kugouFetch: multiSourceFetch?.kugou, qqFetch: multiSourceFetch?.qq },
       );
+      if (hit?.lrc) lrc = hit.lrc;
     } catch (error) {
       if (signal?.aborted) throw new Error('aborted');
       lrc = null;
+    }
+  }
+
+  // Online album cover fallback (only when decoder provided no embedded cover).
+  if (!coverPath && onlineCoverEnabled === true && ffmpeg.COVER_CAPABLE.has(format)) {
+    try {
+      const durationSec = await ensureDuration();
+      const coverHit = await multiSourceMeta.resolveMultiSourceCover(
+        { musicId: decoded.musicId, title: tags?.title, artist: artistStr, filename: path.basename(inputPath), durationSec },
+        decryptedPath + '.online-cover',
+        {
+          signal, threshold,
+          neteaseFetch: multiSourceFetch?.netease,
+          kugouFetch: multiSourceFetch?.kugou,
+          qqFetch: multiSourceFetch?.qq,
+          downloadImage: multiSourceFetch?.downloadImage,
+        },
+      );
+      if (coverHit?.coverPath) {
+        coverPath = coverHit.coverPath;
+        fetchedCoverPath = coverHit.coverPath;
+      }
+    } catch (error) {
+      if (signal?.aborted) throw new Error('aborted');
     }
   }
   if (signal?.aborted) throw new Error('aborted');
@@ -300,6 +372,7 @@ async function convertStaged(job) {
     throw e;
   } finally {
     safeUnlink(coverPath);
+    if (fetchedCoverPath && fetchedCoverPath !== coverPath) safeUnlink(fetchedCoverPath);
     safeUnlink(metadataFile);
   }
 }

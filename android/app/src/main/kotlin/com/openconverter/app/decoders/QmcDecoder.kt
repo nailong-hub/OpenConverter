@@ -76,14 +76,34 @@ object QmcDecoder : StreamingDecoder {
         }
     }
 
-    private data class DetectedKey(val ekey: ByteArray, val audioOffset: Int, val audioLen: Int)
+    private data class DetectedKey(val ekey: ByteArray, val audioOffset: Long, val audioLen: Long)
+
+    private fun parseMusicexMeta(tailBytes: ByteArray): MusicexMeta {
+        val songMid = String(tailBytes, 28, 60, Charsets.UTF_16LE).trimEnd('\u0000')
+        val rawFilename = String(tailBytes, 88, 96, Charsets.UTF_16LE).trimEnd('\u0000')
+        val fileMid = rawFilename.replace(Regex("""\.(mflac\d*|mgg\d*|mggl)$""", RegexOption.IGNORE_CASE), "")
+        return MusicexMeta(songMid = songMid, fileMid = fileMid, rawFilename = rawFilename)
+    }
+
+    internal fun parseMusicexTail(raf: RandomAccessFile, len: Long): MusicexMeta? {
+        if (len < 16L) return null
+        val tail16 = readRaf(raf, len - 16L, 16)
+        val tail8 = String(tail16, 8, 8, Charsets.ISO_8859_1)
+        if (tail8 != "musicex\u0000") return null
+        val tailSize = ByteBuffer.wrap(tail16, 0, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
+        if (tailSize >= 184L && tailSize < len - 16L) {
+            val head184 = readRaf(raf, len - 16L - tailSize, 184)
+            return parseMusicexMeta(head184)
+        }
+        return null
+    }
 
     private fun detectKey(buf: ByteArray): DetectedKey? {
         val len = buf.size
         if (len >= 8) {
             val tail = buf.sliceArray(len - 8 until len).decodeToString()
             if (tail == "musicex\u0000") {
-                throw IllegalArgumentException("This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Android QQ database key import requires a versioned, authorized database sample.")
+                throw IllegalArgumentException("This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Please provide your QQ Music Cookie in Settings to unlock it.")
             }
         }
         if (len >= 4) {
@@ -104,7 +124,7 @@ object QmcDecoder : StreamingDecoder {
                             val ekeyBase64 = buf.sliceArray(0x18 until ekeyEnd).decodeToString().trim()
                             if (ekeyBase64.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' || it == '=' || it.isWhitespace() }) {
                                 val ekeyBytes = Base64Decoder.decode(ekeyBase64)
-                                return DetectedKey(ekeyBytes, ekeyEnd, len - ekeyEnd)
+                                return DetectedKey(ekeyBytes, ekeyEnd.toLong(), (len - ekeyEnd).toLong())
                             }
                         }
                     }
@@ -120,7 +140,7 @@ object QmcDecoder : StreamingDecoder {
                     val parts = rawMeta.split(',')
                     if (parts.isNotEmpty() && parts[0].isNotEmpty()) {
                         val ekeyBytes = Base64Decoder.decode(parts[0])
-                        return DetectedKey(ekeyBytes, 0, len - 8 - metaLen)
+                        return DetectedKey(ekeyBytes, 0L, (len - 8 - metaLen).toLong())
                     }
                 }
             }
@@ -131,7 +151,7 @@ object QmcDecoder : StreamingDecoder {
                 val ekeyBase64 = buf.sliceArray(len - 4 - keyLen until len - 4).decodeToString().trim()
                 if (ekeyBase64.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' || it == '=' || it.isWhitespace() }) {
                     val ekeyBytes = Base64Decoder.decode(ekeyBase64)
-                    return DetectedKey(ekeyBytes, 0, len - 4 - keyLen)
+                    return DetectedKey(ekeyBytes, 0L, (len - 4 - keyLen).toLong())
                 }
             }
         } catch (t: Throwable) {}
@@ -283,30 +303,30 @@ object QmcDecoder : StreamingDecoder {
             val idx = ((hash.toDouble() / ((id + 1) * seed)) * 100.0).toLong()
             return (idx % n).toInt()
         }
-        fun decrypt(buf: ByteArray, offset: Int) {
-            val segmentSize = 5120
-            var toProcess = buf.size
+        fun decrypt(buf: ByteArray, offset: Long, length: Int = buf.size) {
+            val segmentSize = 5120L
+            var toProcess = length
             var processed = 0
             var curOff = offset
-            
+
             fun postProcess(len: Int): Boolean {
                 toProcess -= len
                 processed += len
                 curOff += len
                 return toProcess == 0
             }
-            
-            if (curOff < 128) {
-                val len = minOf(buf.size, 128 - curOff)
+
+            if (curOff < 128L) {
+                val len = minOf(length.toLong(), 128L - curOff).toInt()
                 for (i in 0 until len) {
-                    buf[processed + i] = (buf[processed + i].toInt() xor (key[getSegmentKey(curOff + i)].toInt() and 0xff)).toByte()
+                    buf[processed + i] = (buf[processed + i].toInt() xor (key[getSegmentKey((curOff + i).toInt())].toInt() and 0xff)).toByte()
                 }
                 if (postProcess(len)) return
             }
-            
-            fun encSegment(subBuf: ByteArray, off: Int, len: Int) {
+
+            fun encSegment(target: ByteArray, targetOff: Int, off: Long, len: Int) {
                 val curS = s.clone()
-                val skipLen = (off % segmentSize) + getSegmentKey(off / segmentSize)
+                val skipLen = (off % segmentSize).toInt() + getSegmentKey((off / segmentSize).toInt())
                 var j = 0
                 var k = 0
                 for (i in -skipLen until len) {
@@ -316,30 +336,25 @@ object QmcDecoder : StreamingDecoder {
                     curS[j] = curS[k]
                     curS[k] = tmp
                     if (i >= 0) {
-                        subBuf[i] = (subBuf[i].toInt() xor (curS[((curS[j].toInt() and 0xff) + (curS[k].toInt() and 0xff)) % n].toInt() and 0xff)).toByte()
+                        val idx = targetOff + i
+                        target[idx] = (target[idx].toInt() xor (curS[((curS[j].toInt() and 0xff) + (curS[k].toInt() and 0xff)) % n].toInt() and 0xff)).toByte()
                     }
                 }
             }
-            
-            if (curOff % segmentSize != 0) {
-                val len = minOf(segmentSize - (curOff % segmentSize), toProcess)
-                val sub = buf.sliceArray(processed until processed + len)
-                encSegment(sub, curOff, len)
-                System.arraycopy(sub, 0, buf, processed, len)
+
+            if (curOff % segmentSize != 0L) {
+                val len = minOf(segmentSize - (curOff % segmentSize), toProcess.toLong()).toInt()
+                encSegment(buf, processed, curOff, len)
                 if (postProcess(len)) return
             }
-            
-            while (toProcess > segmentSize) {
-                val sub = buf.sliceArray(processed until processed + segmentSize)
-                encSegment(sub, curOff, segmentSize)
-                System.arraycopy(sub, 0, buf, processed, segmentSize)
-                postProcess(segmentSize)
+
+            while (toProcess > segmentSize.toInt()) {
+                encSegment(buf, processed, curOff, segmentSize.toInt())
+                postProcess(segmentSize.toInt())
             }
-            
+
             if (toProcess > 0) {
-                val sub = buf.sliceArray(processed until processed + toProcess)
-                encSegment(sub, curOff, toProcess)
-                System.arraycopy(sub, 0, buf, processed, toProcess)
+                encSegment(buf, processed, curOff, toProcess)
             }
         }
     }
@@ -376,10 +391,10 @@ object QmcDecoder : StreamingDecoder {
         applyMaskRange(buf, buf.size, 0, mask)
     }
 
-    private fun applyMaskRange(buf: ByteArray, length: Int, startOffset: Int, mask: ByteArray) {
+    private fun applyMaskRange(buf: ByteArray, length: Int, startOffset: Long, mask: ByteArray) {
         for (i in 0 until length) {
             val pos = startOffset + i
-            val mi = if (pos < 32768) pos else pos % 32767
+            val mi = if (pos < 32768L) pos.toInt() else (pos % 32767L).toInt()
             buf[i] = (buf[i].toInt() xor mask[mi].toInt()).toByte()
         }
     }
@@ -395,7 +410,7 @@ object QmcDecoder : StreamingDecoder {
         val out = input.clone()
         if (derivedKey.size > 300) {
             val rc4 = QmcRC4Cipher(derivedKey)
-            rc4.decrypt(out, 0)
+            rc4.decrypt(out, 0L)
         } else {
             val mask = getMapMask(derivedKey)
             applyMask(out, mask)
@@ -425,22 +440,56 @@ object QmcDecoder : StreamingDecoder {
         return DecryptResult(audio = output.toByteArray(), format = format)
     }
 
-    override fun decrypt(input: InputStream, output: OutputStream, bufferSize: Int): String {
+    /**
+     * Returns a thread-safe StreamingDecoder wrapper that resolves `musicex`
+     * online ekeys via the supplied callback while sharing the same formats and
+     * offline paths as [QmcDecoder].
+     */
+    fun withMusicexResolver(
+        cacheDir: File? = null,
+        musicexResolver: (MusicexMeta) -> String,
+    ): StreamingDecoder = object : StreamingDecoder {
+        override val supportedExtensions: Set<String> get() = QmcDecoder.supportedExtensions
+
+        override fun decrypt(input: ByteArray): DecryptResult {
+            val output = ByteArrayOutputStream()
+            val format = decrypt(ByteArrayInputStream(input), output)
+            return DecryptResult(audio = output.toByteArray(), format = format)
+        }
+
+        override fun decrypt(input: InputStream, output: OutputStream, bufferSize: Int): String =
+            decryptWithResolver(input, output, bufferSize, cacheDir, musicexResolver)
+    }
+
+    override fun decrypt(input: InputStream, output: OutputStream, bufferSize: Int): String =
+        decryptWithResolver(input, output, bufferSize, cacheDir = null, musicexResolver = null)
+
+    private fun decryptWithResolver(
+        input: InputStream,
+        output: OutputStream,
+        bufferSize: Int,
+        cacheDir: File?,
+        musicexResolver: ((MusicexMeta) -> String)?,
+    ): String {
         require(bufferSize > 0) { "QMC buffer size must be positive" }
-        val tmp = File.createTempFile("oc-qmc-", ".bin")
+        val tmp = File.createTempFile("oc-qmc-", ".bin", cacheDir)
         try {
             tmp.outputStream().use { input.copyTo(it, bufferSize) }
-            return RandomAccessFile(tmp, "r").use { raf -> decryptRaf(raf, output, bufferSize) }
+            return RandomAccessFile(tmp, "r").use { raf -> decryptRaf(raf, output, bufferSize, musicexResolver) }
         } finally {
             tmp.delete()
         }
     }
 
-    private fun decryptRaf(raf: RandomAccessFile, output: OutputStream, bufferSize: Int): String {
+    private fun decryptRaf(
+        raf: RandomAccessFile,
+        output: OutputStream,
+        bufferSize: Int,
+        musicexResolver: ((MusicexMeta) -> String)?,
+    ): String {
         val size = raf.length()
         require(size > 0L) { "QMC: empty input" }
-        require(size <= Int.MAX_VALUE.toLong()) { "QMC: file too large to decrypt" }
-        val detected = detectKey(raf, size)
+        val detected = detectKey(raf, size, musicexResolver)
         val originalFormat = detectAudioFormat(readRaf(raf, 0, minOf(size, 16).toInt()))
         if (detected == null && originalFormat != null) {
             raf.seek(0)
@@ -452,8 +501,8 @@ object QmcDecoder : StreamingDecoder {
             }
             return originalFormat
         }
-        val audioOffset = detected?.audioOffset ?: 0
-        val audioLen = detected?.audioLen ?: size.toInt()
+        val audioOffset = detected?.audioOffset ?: 0L
+        val audioLen = detected?.audioLen ?: size
         val derivedKey = detected?.let { qmcDeriveKey(it.ekey) }
         val rc4 = if (derivedKey != null && derivedKey.size > 300) QmcRC4Cipher(derivedKey) else null
         val mask = when {
@@ -462,18 +511,16 @@ object QmcDecoder : StreamingDecoder {
             else -> getMapMask(derivedKey!!)
         }
         val buf = ByteArray(bufferSize)
-        var offset = 0
+        var offset = 0L
         var remaining = audioLen
-        raf.seek(audioOffset.toLong())
+        raf.seek(audioOffset)
         val probe = ByteArrayOutputStream(16)
         var format: String? = null
-        while (remaining > 0) {
-            val n = raf.read(buf, 0, minOf(buf.size, remaining))
+        while (remaining > 0L) {
+            val n = raf.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
             if (n <= 0) break
             if (rc4 != null) {
-                val chunk = buf.copyOf(n)
-                rc4.decrypt(chunk, offset)
-                System.arraycopy(chunk, 0, buf, 0, n)
+                rc4.decrypt(buf, offset, n)
             } else {
                 applyMaskRange(buf, n, offset, mask!!)
             }
@@ -491,8 +538,8 @@ object QmcDecoder : StreamingDecoder {
                 }
             }
             output.write(buf, 0, n)
-            remaining -= n
-            offset += n
+            remaining -= n.toLong()
+            offset += n.toLong()
         }
         if (format == null) {
             format = if (detected != null) {
@@ -500,7 +547,7 @@ object QmcDecoder : StreamingDecoder {
                     ?: throw IllegalArgumentException("QMCv2 decryption failed: decrypted data is not a recognized audio stream")
             } else {
                 detectAudioFormat(probe.toByteArray())
-                            ?: throw IllegalArgumentException("QQ audio could not be decoded: a key is missing or this layout is unsupported")
+                    ?: throw IllegalArgumentException("QQ audio could not be decoded: a key is missing or this layout is unsupported")
             }
         }
         return format
@@ -513,31 +560,44 @@ object QmcDecoder : StreamingDecoder {
         return out
     }
 
-    private fun detectKey(raf: RandomAccessFile, len: Long): DetectedKey? {
-        if (len >= 8) {
-            val tail = String(readRaf(raf, len - 8, 8), Charsets.ISO_8859_1)
+    private fun detectKey(
+        raf: RandomAccessFile,
+        len: Long,
+        musicexResolver: ((MusicexMeta) -> String)? = null,
+    ): DetectedKey? {
+        if (len >= 8L) {
+            val tail = String(readRaf(raf, len - 8L, 8), Charsets.ISO_8859_1)
             if (tail == "musicex\u0000") {
-                throw IllegalArgumentException("This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Android QQ database key import requires a versioned, authorized database sample.")
+                val meta = parseMusicexTail(raf, len)
+                if (meta != null && musicexResolver != null) {
+                    val ekeyB64 = musicexResolver(meta).trim()
+                    if (ekeyB64.isEmpty()) {
+                        throw IllegalArgumentException("QQ Music VIP Cookie required or cookie expired (empty ekey)")
+                    }
+                    val tailSize = ByteBuffer.wrap(readRaf(raf, len - 16L, 4)).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
+                    return DetectedKey(Base64Decoder.decode(ekeyB64), 0L, len - 16L - tailSize)
+                }
+                throw IllegalArgumentException("This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Please provide your QQ Music Cookie in Settings to unlock it.")
             }
         }
-        if (len >= 4) {
-            val tail4 = String(readRaf(raf, len - 4, 4), Charsets.US_ASCII)
+        if (len >= 4L) {
+            val tail4 = String(readRaf(raf, len - 4L, 4), Charsets.US_ASCII)
             if (tail4 == "STag") {
                 throw IllegalArgumentException("This file contains an STag but no embedded key. 检测到 QQ 音乐 STag 尾部无密钥变体格式（当前版本暂不支持该变体转换；请保留文件头/尾脱敏样本反馈以便适配，勿提交完整版权音频）")
             }
         }
-        if (len < 8) return null
-        if (len >= 0x18) {
+        if (len < 8L) return null
+        if (len >= 0x18L) {
             try {
-                val head = String(readRaf(raf, 0, 4), Charsets.US_ASCII)
+                val head = String(readRaf(raf, 0L, 4), Charsets.US_ASCII)
                 if (head == "STag") {
-                    val ekeyLen = ByteBuffer.wrap(readRaf(raf, 0x14, 4)).order(ByteOrder.LITTLE_ENDIAN).int
+                    val ekeyLen = ByteBuffer.wrap(readRaf(raf, 0x14L, 4)).order(ByteOrder.LITTLE_ENDIAN).int
                     if (ekeyLen in 1 until 0xFFFF) {
-                        val ekeyEnd = 0x18 + ekeyLen
+                        val ekeyEnd = 0x18L + ekeyLen.toLong()
                         if (ekeyEnd < len) {
-                            val ekeyBase64 = String(readRaf(raf, 0x18, ekeyLen), Charsets.US_ASCII).trim()
+                            val ekeyBase64 = String(readRaf(raf, 0x18L, ekeyLen), Charsets.US_ASCII).trim()
                             if (ekeyBase64.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' || it == '=' || it.isWhitespace() }) {
-                                return DetectedKey(Base64Decoder.decode(ekeyBase64), ekeyEnd, (len - ekeyEnd).toInt())
+                                return DetectedKey(Base64Decoder.decode(ekeyBase64), ekeyEnd, len - ekeyEnd)
                             }
                         }
                     }
@@ -545,24 +605,24 @@ object QmcDecoder : StreamingDecoder {
             } catch (_: Throwable) {}
         }
         try {
-            val qTag = String(readRaf(raf, len - 4, 4), Charsets.US_ASCII)
+            val qTag = String(readRaf(raf, len - 4L, 4), Charsets.US_ASCII)
             if (qTag == "QTag") {
-                val metaLen = ByteBuffer.wrap(readRaf(raf, len - 8, 4)).order(ByteOrder.BIG_ENDIAN).int
-                if (metaLen > 0 && metaLen < len - 8) {
-                    val rawMeta = String(readRaf(raf, len - 8 - metaLen, metaLen), Charsets.US_ASCII)
+                val metaLen = ByteBuffer.wrap(readRaf(raf, len - 8L, 4)).order(ByteOrder.BIG_ENDIAN).int
+                if (metaLen > 0 && metaLen.toLong() < len - 8L) {
+                    val rawMeta = String(readRaf(raf, len - 8L - metaLen.toLong(), metaLen), Charsets.US_ASCII)
                     val parts = rawMeta.split(',')
                     if (parts.isNotEmpty() && parts[0].isNotEmpty()) {
-                        return DetectedKey(Base64Decoder.decode(parts[0]), 0, (len - 8 - metaLen).toInt())
+                        return DetectedKey(Base64Decoder.decode(parts[0]), 0L, len - 8L - metaLen.toLong())
                     }
                 }
             }
         } catch (_: Throwable) {}
         try {
-            val keyLen = ByteBuffer.wrap(readRaf(raf, len - 4, 4)).order(ByteOrder.LITTLE_ENDIAN).int
-            if (keyLen in 1 until 0xFFFF && keyLen < len - 4) {
-                val ekeyBase64 = String(readRaf(raf, len - 4 - keyLen, keyLen), Charsets.US_ASCII).trim()
+            val keyLen = ByteBuffer.wrap(readRaf(raf, len - 4L, 4)).order(ByteOrder.LITTLE_ENDIAN).int
+            if (keyLen in 1 until 0xFFFF && keyLen.toLong() < len - 4L) {
+                val ekeyBase64 = String(readRaf(raf, len - 4L - keyLen.toLong(), keyLen), Charsets.US_ASCII).trim()
                 if (ekeyBase64.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' || it == '=' || it.isWhitespace() }) {
-                    return DetectedKey(Base64Decoder.decode(ekeyBase64), 0, (len - 4 - keyLen).toInt())
+                    return DetectedKey(Base64Decoder.decode(ekeyBase64), 0L, len - 4L - keyLen.toLong())
                 }
             }
         } catch (_: Throwable) {}
