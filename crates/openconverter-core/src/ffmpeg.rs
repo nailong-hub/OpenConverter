@@ -185,6 +185,31 @@ pub fn run(opts: &RunOptions<'_>) -> Result<()> {
     Ok(())
 }
 
+pub fn check_ffmpeg(ffmpeg_bin: &Path) -> (bool, Option<String>, Option<String>) {
+    let out = match Command::new(ffmpeg_bin).arg("-version").output() {
+        Ok(o) => o,
+        Err(e) => {
+            let msg = if e.kind() == std::io::ErrorKind::NotFound {
+                "ffmpeg not found in PATH".to_string()
+            } else {
+                e.to_string()
+            };
+            return (false, None, Some(msg));
+        }
+    };
+    if !out.status.success() {
+        return (false, None, Some(format!("ffmpeg exited {}", out.status)));
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let version = text
+        .split("ffmpeg version ")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next())
+        .map(ToString::to_string)
+        .unwrap_or_else(|| "unknown".to_string());
+    (true, Some(version), None)
+}
+
 pub fn verify_flac_full_decode(ffmpeg_bin: &Path, file_path: &Path) -> Result<()> {
     let out = Command::new(ffmpeg_bin)
         .args(["-v", "error", "-i"])

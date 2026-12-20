@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-/** Classic sync head script — Vite skips non-module <script src>; emit it into dist. */
+/** Classic sync head scripts — Vite skips non-module <script src>; emit them into dist. */
 function emitOsJs() {
   return {
     name: 'emit-os-js',
@@ -12,6 +12,11 @@ function emitOsJs() {
         type: 'asset',
         fileName: 'os.js',
         source: readFileSync(resolve(__dirname, 'src/renderer/os.js'), 'utf8'),
+      });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'tauri-bridge.js',
+        source: readFileSync(resolve(__dirname, 'src/renderer/tauri-bridge.js'), 'utf8'),
       });
     },
   };

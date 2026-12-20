@@ -226,6 +226,52 @@ pub fn load_keys_file(path: &Path) -> BTreeMap<String, String> {
     map
 }
 
+pub fn parse_key_map(text: &str) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some((id, key)) = trimmed.split_once('$') {
+            if !id.is_empty() && !key.is_empty() && !key.contains('$') {
+                map.insert(id.to_string(), key.to_string());
+            }
+        }
+    }
+    map
+}
+
+pub fn save_keys_file(path: &Path, map: &BTreeMap<String, String>) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let mut text = String::new();
+    for (id, key) in map {
+        text.push_str(id);
+        text.push('$');
+        text.push_str(key);
+        text.push('\n');
+    }
+    let tmp = path.with_extension(format!("keys.{}.tmp", std::process::id()));
+    fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, path).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })
+}
+
+pub fn auto_scan_and_merge_file(keys_path: &Path) -> Result<(usize, usize)> {
+    let mut current = load_keys_file(keys_path);
+    let initial = current.len();
+    let report = auto_scan_keys();
+    for (k, v) in report.keys {
+        current.insert(k, v);
+    }
+    let total = current.len();
+    if total > initial {
+        save_keys_file(keys_path, &current)?;
+    }
+    Ok((total - initial, total))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

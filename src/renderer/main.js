@@ -742,6 +742,10 @@ function bindEvents() {
     addFiles(paths);
     if (state.view !== 'convert') switchView('convert');
   });
+  window.addEventListener('oc:drop-files', (e) => {
+    addFiles(e.detail?.paths || []);
+    if (state.view !== 'convert') switchView('convert');
+  });
 
   // Convert / cancel
   $('convert-btn').addEventListener('click', convert);

@@ -86,6 +86,7 @@ promo-video/
 *.keystore
 android/local.properties
 
-# Rust build outputs
+# Rust build outputs & Tauri generated schemas
 target/
 crates/*/target/
+src-tauri/gen/

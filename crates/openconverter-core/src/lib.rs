@@ -10,4 +10,4 @@ pub mod pipeline;
 pub mod qmc;
 pub mod qq_auth;
 
-pub use pipeline::{convert_one, ConvertConfig, ConvertResult, SessionContext};
+pub use pipeline::{convert_one, convert_one_with_progress, ConvertConfig, ConvertResult, SessionContext, PLAIN_AUDIO_EXTS};

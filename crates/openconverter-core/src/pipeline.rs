@@ -26,6 +26,10 @@ pub struct ConvertConfig {
     pub lyric_threshold: f64,
     pub qmc_ekey_cache_path: Option<PathBuf>,
     pub kgg_keys_path: Option<PathBuf>,
+    pub qmc_ekey_manual: Option<String>,
+    pub qq_cookie_manual: Option<String>,
+    pub qq_uin_manual: Option<String>,
+    pub qq_guid_manual: Option<String>,
 }
 
 impl Default for ConvertConfig {
@@ -40,9 +44,15 @@ impl Default for ConvertConfig {
             lyric_threshold: DEFAULT_THRESHOLD,
             qmc_ekey_cache_path: None,
             kgg_keys_path: None,
+            qmc_ekey_manual: None,
+            qq_cookie_manual: None,
+            qq_uin_manual: None,
+            qq_guid_manual: None,
         }
     }
 }
+
+pub const PLAIN_AUDIO_EXTS: &[&str] = &[".mp3", ".flac", ".wav", ".m4a", ".m4s", ".aac", ".ogg", ".opus"];
 
 /// Shared session state across a batch so auto-detection scans run once.
 #[derive(Default)]
@@ -62,9 +72,9 @@ impl SessionContext {
         Ok(self.qq_sessions.as_deref().unwrap())
     }
 
-    fn ensure_kgg_keys(&mut self, extra_key_path: Option<&Path>) -> &BTreeMap<String, String> {
-        if self.kgg_keys.is_none() {
-            let mut merged = BTreeMap::new();
+    fn ensure_kgg_keys(&mut self, extra_key_path: Option<&Path>, force_rescan: bool) -> &BTreeMap<String, String> {
+        if self.kgg_keys.is_none() || force_rescan {
+            let mut merged = self.kgg_keys.take().unwrap_or_default();
             if let Some(p) = extra_key_path {
                 if p.exists() {
                     let loaded = kgg_keys::load_keys_file(p);
@@ -76,9 +86,17 @@ impl SessionContext {
             }
             let report: AutoScanReport = kgg_keys::auto_scan_keys();
             for p in report.matched_db_paths {
-                self.kgg_sources.push(p.display().to_string());
+                let s = p.display().to_string();
+                if !self.kgg_sources.contains(&s) {
+                    self.kgg_sources.push(s);
+                }
             }
             merged.extend(report.keys);
+            if let Some(p) = extra_key_path {
+                if !merged.is_empty() {
+                    let _ = kgg_keys::save_keys_file(p, &merged);
+                }
+            }
             self.kgg_keys = Some(merged);
         }
         self.kgg_keys.as_ref().unwrap()
@@ -165,25 +183,33 @@ fn decode_qmc_with_auto_session(
     ctx: &mut SessionContext,
 ) -> Result<(qmc::QmcDecodeResult, Option<String>)> {
     let cache_ref = cfg.qmc_ekey_cache_path.as_deref();
-    // Try cache-only first (offline fast path).
+    let manual_ekey = cfg.qmc_ekey_manual.as_deref().filter(|s| !s.is_empty());
+    let manual_cookie = cfg.qq_cookie_manual.as_deref().filter(|s| !s.is_empty());
+    // Try cache-only / embedded / manual fallback first.
     let offline_res = qmc::decode_file(
         input_path,
         staging_dir,
         &QmcDecodeOptions {
-            ekey: None,
-            qq_cookie: None,
-            qq_uin: None,
-            qq_guid: None,
+            ekey: manual_ekey,
+            qq_cookie: manual_cookie,
+            qq_uin: cfg.qq_uin_manual.as_deref().filter(|s| !s.is_empty()),
+            qq_guid: cfg.qq_guid_manual.as_deref().filter(|s| !s.is_empty()),
             ekey_cache_path: cache_ref,
         },
     );
     match offline_res {
         Ok(r) => {
-            let src = if r.used_cache { Some("qmc_ekey_cache".to_string()) } else { Some("embedded".to_string()) };
+            let src = if r.used_cache {
+                Some("qmc_ekey_cache".to_string())
+            } else if manual_cookie.is_some() && r.fetched_from_api {
+                Some("manual_cookie".to_string())
+            } else {
+                Some("embedded".to_string())
+            };
             return Ok((r, src));
         }
         Err(err) => {
-            if !err.contains("requires a QQ Music Cookie") {
+            if manual_cookie.is_some() || !err.contains("requires a QQ Music Cookie") {
                 return Err(err);
             }
         }
@@ -238,12 +264,80 @@ pub fn convert_one(
     cfg: &ConvertConfig,
     ctx: &mut SessionContext,
 ) -> Result<ConvertResult> {
+    convert_one_with_progress(input_path, output_dir, cfg, ctx, None)
+}
+
+pub fn convert_one_with_progress(
+    input_path: &Path,
+    output_dir: &Path,
+    cfg: &ConvertConfig,
+    ctx: &mut SessionContext,
+    on_progress: Option<&dyn Fn(&str, Option<f64>)>,
+) -> Result<ConvertResult> {
     let started = Instant::now();
     fs::create_dir_all(output_dir).map_err(|e| e.to_string())?;
     let ext = input_path
         .extension()
         .map(|s| format!(".{}", s.to_string_lossy().to_ascii_lowercase()))
         .unwrap_or_default();
+    let stem = input_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "output".to_string());
+    let final_audio = output_dir.join(format!("{stem}.{}", cfg.format));
+
+    // Plain audio fast path (incl. .m4s -> .m4a lossless remux).
+    if PLAIN_AUDIO_EXTS.contains(&ext.as_str()) {
+        if let Some(cb) = on_progress {
+            cb("encode", Some(10.0));
+        }
+        let reencoded = if ext == ".m4s" && cfg.format == "m4a" {
+            ffmpeg::run(&ffmpeg::RunOptions {
+                ffmpeg_bin: &cfg.ffmpeg_bin,
+                input_path,
+                output_path: &final_audio,
+                format: &cfg.format,
+                quality: &cfg.quality,
+                copy_audio: true,
+                cover_path: None,
+                metadata: &BTreeMap::new(),
+                metadata_file: None,
+            })?;
+            false
+        } else if ext.trim_start_matches('.') == cfg.format {
+            if input_path != final_audio {
+                fs::copy(input_path, &final_audio).map_err(|e| e.to_string())?;
+            }
+            false
+        } else {
+            ffmpeg::run(&ffmpeg::RunOptions {
+                ffmpeg_bin: &cfg.ffmpeg_bin,
+                input_path,
+                output_path: &final_audio,
+                format: &cfg.format,
+                quality: &cfg.quality,
+                copy_audio: false,
+                cover_path: None,
+                metadata: &BTreeMap::new(),
+                metadata_file: None,
+            })?;
+            true
+        };
+        if let Some(cb) = on_progress {
+            cb("done", Some(100.0));
+        }
+        return Ok(ConvertResult {
+            input: input_path.display().to_string(),
+            output_path: final_audio.display().to_string(),
+            format: cfg.format.clone(),
+            duration_ms: started.elapsed().as_millis(),
+            reencoded,
+            lyric_source: None,
+            cover_source: None,
+            warning: None,
+            auth_source: None,
+        });
+    }
 
     let staging_dir = output_dir.join(format!(
         ".oc-job-{}-{}",
@@ -255,6 +349,10 @@ pub fn convert_one(
     ));
     fs::create_dir_all(&staging_dir).map_err(|e| e.to_string())?;
     let _staging_guard = StagingGuard(staging_dir.clone());
+
+    if let Some(cb) = on_progress {
+        cb("decrypt", None);
+    }
 
     let (decrypted_path, decrypted_ext, explicit_tags, mut cover_path, music_id, auth_source, mut cover_source): (
         PathBuf,
@@ -275,8 +373,19 @@ pub fn convert_one(
             (r.output_path, r.format, BTreeMap::new(), None, None, src, None)
         }
         ".kgg" => {
-            let keys = ctx.ensure_kgg_keys(cfg.kgg_keys_path.as_deref()).clone();
-            let r = kgg::decode_file(input_path, &staging_dir, &keys)?;
+            let keys = ctx.ensure_kgg_keys(cfg.kgg_keys_path.as_deref(), false).clone();
+            let r = match kgg::decode_file(input_path, &staging_dir, &keys) {
+                Ok(ok) => ok,
+                Err(first_err) if first_err.contains("Missing KGG key") || first_err.contains("No KGG keys") => {
+                    let rescanned = ctx.ensure_kgg_keys(cfg.kgg_keys_path.as_deref(), true).clone();
+                    if rescanned.len() > keys.len() {
+                        kgg::decode_file(input_path, &staging_dir, &rescanned)?
+                    } else {
+                        return Err(first_err);
+                    }
+                }
+                Err(e) => return Err(e),
+            };
             let src = if ctx.kgg_sources.is_empty() {
                 None
             } else {
@@ -285,9 +394,13 @@ pub fn convert_one(
             (r.output_path, r.format, BTreeMap::new(), None, None, src, None)
         }
         other => {
-            return Err(format!("Unsupported format in Rust core scope: {other}"));
+            return Err(format!("该格式 ({other}) 尚未迁入 Rust 核心；当前 Tauri 版保障 .ncm / .mflac / .mgg* / .kgg 及常见明文音频"));
         }
     };
+
+    if let Some(cb) = on_progress {
+        cb("encode", Some(15.0));
+    }
 
     let filename = input_path
         .file_name()
@@ -407,6 +520,10 @@ pub fn convert_one(
     } else {
         None
     };
+
+    if let Some(cb) = on_progress {
+        cb("done", Some(100.0));
+    }
 
     Ok(ConvertResult {
         input: input_path.display().to_string(),

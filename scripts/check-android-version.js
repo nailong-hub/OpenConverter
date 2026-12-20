@@ -34,6 +34,21 @@ function readDesktopVersion() {
   return pkg.version;
 }
 
+function readCargoVersion(relPath) {
+  const full = path.join(ROOT, relPath);
+  if (!fs.existsSync(full)) return null;
+  const text = fs.readFileSync(full, 'utf8');
+  const m = /^version\s*=\s*"([^"]+)"/m.exec(text);
+  return m ? m[1] : null;
+}
+
+function readTauriVersion() {
+  const full = path.join(ROOT, 'src-tauri', 'tauri.conf.json');
+  if (!fs.existsSync(full)) return null;
+  const conf = JSON.parse(fs.readFileSync(full, 'utf8'));
+  return conf.version || null;
+}
+
 function headTags() {
   try {
     const out = execFileSync('git', ['tag', '--points-at', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
@@ -75,7 +90,16 @@ function main() {
 
   const android = readAndroidVersion();
   const desktop = readDesktopVersion();
-  console.log(`Versions: desktop=${desktop}, android=${android.versionName} (code=${android.versionCode})`);
+  const coreVer = readCargoVersion(path.join('crates', 'openconverter-core', 'Cargo.toml'));
+  const tauriCargoVer = readCargoVersion(path.join('src-tauri', 'Cargo.toml'));
+  const tauriConfVer = readTauriVersion();
+  console.log(`Versions: desktop=${desktop}, core=${coreVer || 'n/a'}, tauriCargo=${tauriCargoVer || 'n/a'}, tauriConf=${tauriConfVer || 'n/a'}, android=${android.versionName} (code=${android.versionCode})`);
+
+  for (const [label, v] of [['crates/openconverter-core/Cargo.toml', coreVer], ['src-tauri/Cargo.toml', tauriCargoVer], ['src-tauri/tauri.conf.json', tauriConfVer]]) {
+    if (v && v !== desktop) {
+      throw new Error(`Version mismatch: package.json=${desktop}, ${label}=${v}`);
+    }
+  }
 
   const tags = explicitTag ? [explicitTag] : headTags();
   if (tags.length === 0) {
