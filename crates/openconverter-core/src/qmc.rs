@@ -7,7 +7,9 @@ use crate::crypto_util::{
     decode_base64_clean, decrypt_tencent_tea, sniff_audio_format, Result, TENCENT_FLAC_TRAILER,
 };
 use regex::Regex;
-use serde_json::{json, Value};
+#[cfg(feature = "net")]
+use serde_json::json;
+use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -240,12 +242,12 @@ fn decode_utf16le_trimmed(bytes: &[u8]) -> String {
     String::from_utf16_lossy(&u16s).trim_end_matches('\0').to_string()
 }
 
-fn read_at(file: &mut File, pos: u64, size: usize) -> Result<Vec<u8>> {
+fn read_at<R: Read + Seek>(reader: &mut R, pos: u64, size: usize) -> Result<Vec<u8>> {
     let mut buf = vec![0u8; size];
-    file.seek(SeekFrom::Start(pos)).map_err(|e| e.to_string())?;
+    reader.seek(SeekFrom::Start(pos)).map_err(|e| e.to_string())?;
     let mut got = 0;
     while got < size {
-        let n = file.read(&mut buf[got..]).map_err(|e| e.to_string())?;
+        let n = reader.read(&mut buf[got..]).map_err(|e| e.to_string())?;
         if n == 0 {
             buf.truncate(got);
             break;
@@ -255,17 +257,17 @@ fn read_at(file: &mut File, pos: u64, size: usize) -> Result<Vec<u8>> {
     Ok(buf)
 }
 
-pub fn detect_key_from_file(file: &mut File, len: u64) -> Result<Option<DetectedKey>> {
+pub fn detect_key_from_reader<R: Read + Seek>(reader: &mut R, len: u64) -> Result<Option<DetectedKey>> {
     if len < 0x18 {
         return Ok(None);
     }
-    let head = read_at(file, 0, 4)?;
+    let head = read_at(reader, 0, 4)?;
     if &head == b"STag" {
-        let elen_bytes = read_at(file, 0x14, 4)?;
+        let elen_bytes = read_at(reader, 0x14, 4)?;
         let ekey_len = u32::from_le_bytes([elen_bytes[0], elen_bytes[1], elen_bytes[2], elen_bytes[3]]) as u64;
         let audio_offset = 0x18 + ekey_len;
         if ekey_len > 0 && ekey_len <= MAX_EKEY_LEN && audio_offset < len {
-            let ekey_bytes = read_at(file, 0x18, ekey_len as usize)?;
+            let ekey_bytes = read_at(reader, 0x18, ekey_len as usize)?;
             let ekey = String::from_utf8_lossy(&ekey_bytes).trim().to_string();
             if is_valid_b64_ekey(&ekey) {
                 return Ok(Some(DetectedKey::Embedded {
@@ -278,12 +280,12 @@ pub fn detect_key_from_file(file: &mut File, len: u64) -> Result<Option<Detected
         return Ok(None);
     }
 
-    let tail16 = read_at(file, len - 16, 16)?;
+    let tail16 = read_at(reader, len - 16, 16)?;
     let tail4 = &tail16[12..16];
     if &tail16[8..16] == b"musicex\0" {
         let tail_size = u32::from_le_bytes([tail16[0], tail16[1], tail16[2], tail16[3]]) as u64;
         if tail_size > 0 && tail_size < len - 16 {
-            let tail = read_at(file, len - 16 - tail_size, tail_size as usize)?;
+            let tail = read_at(reader, len - 16 - tail_size, tail_size as usize)?;
             if tail.len() >= 184 {
                 let song_mid = decode_utf16le_trimmed(&tail[28..88]);
                 let raw_filename = decode_utf16le_trimmed(&tail[88..184]);
@@ -309,7 +311,7 @@ pub fn detect_key_from_file(file: &mut File, len: u64) -> Result<Option<Detected
         let meta_len = u32::from_be_bytes([tail16[8], tail16[9], tail16[10], tail16[11]]) as u64;
         if meta_len > 0 && meta_len < len - 8 {
             let audio_len = len - 8 - meta_len;
-            let raw_meta = String::from_utf8_lossy(&read_at(file, audio_len, meta_len as usize)?).into_owned();
+            let raw_meta = String::from_utf8_lossy(&read_at(reader, audio_len, meta_len as usize)?).into_owned();
             let ekey = raw_meta.split(',').next().unwrap_or("").trim().to_string();
             if is_valid_b64_ekey(&ekey) {
                 return Ok(Some(DetectedKey::Embedded {
@@ -325,7 +327,7 @@ pub fn detect_key_from_file(file: &mut File, len: u64) -> Result<Option<Detected
     let raw_len = u32::from_le_bytes([tail16[12], tail16[13], tail16[14], tail16[15]]) as u64;
     if raw_len > 0 && raw_len <= MAX_EKEY_LEN && raw_len < len - 4 {
         let audio_len = len - 4 - raw_len;
-        let ekey_bytes = read_at(file, audio_len, raw_len as usize)?;
+        let ekey_bytes = read_at(reader, audio_len, raw_len as usize)?;
         let ekey = String::from_utf8_lossy(&ekey_bytes).trim().to_string();
         if is_valid_b64_ekey(&ekey) {
             return Ok(Some(DetectedKey::Embedded {
@@ -336,6 +338,10 @@ pub fn detect_key_from_file(file: &mut File, len: u64) -> Result<Option<Detected
         }
     }
     Ok(None)
+}
+
+pub fn detect_key_from_file(file: &mut File, len: u64) -> Result<Option<DetectedKey>> {
+    detect_key_from_reader(file, len)
 }
 
 pub fn read_cached_ekey(cache_path: &Path, cache_key: &str) -> Option<String> {
@@ -365,6 +371,7 @@ pub fn write_cached_ekey(cache_path: &Path, cache_key: &str, ekey: &str) {
     }
 }
 
+#[cfg(feature = "net")]
 pub fn fetch_ekey_from_api(
     song_mid: &str,
     file_mid: &str,
@@ -483,6 +490,7 @@ pub fn decode_file(input_path: &Path, output_dir: &Path, opts: &QmcDecodeOptions
     let mut f = File::open(input_path).map_err(|e| e.to_string())?;
     let detected = detect_key_from_file(&mut f, file_len)?;
 
+    #[cfg_attr(not(feature = "net"), allow(unused_mut))]
     let mut fetched_from_api = false;
     let mut used_cache = false;
     let mut musicex_cache_key: Option<String> = None;
@@ -503,19 +511,32 @@ pub fn decode_file(input_path: &Path, output_dir: &Path, opts: &QmcDecodeOptions
             let ekey = match resolved {
                 Some(k) => k,
                 None => {
-                    let cookie = opts.qq_cookie.filter(|c| !c.is_empty()).ok_or_else(|| {
-                        "This musicex file has no embedded key and requires a QQ Music Cookie (auto-detect failed; please ensure QQ Music is running and logged in).".to_string()
-                    })?;
-                    let k = fetch_ekey_from_api(
-                        &song_mid,
-                        &file_mid,
-                        &raw_filename,
-                        cookie,
-                        opts.qq_uin.unwrap_or(""),
-                        opts.qq_guid.unwrap_or(""),
-                    )?;
-                    fetched_from_api = true;
-                    k
+                    let supplied = opts.ekey.filter(|s| !s.is_empty());
+                    if let Some(k) = supplied {
+                        k.to_string()
+                    } else {
+                        #[cfg(feature = "net")]
+                        {
+                            let cookie = opts.qq_cookie.filter(|c| !c.is_empty()).ok_or_else(|| {
+                                "This musicex file has no embedded key and requires a QQ Music Cookie (auto-detect failed; please ensure QQ Music is running and logged in).".to_string()
+                            })?;
+                            let k = fetch_ekey_from_api(
+                                &song_mid,
+                                &file_mid,
+                                &raw_filename,
+                                cookie,
+                                opts.qq_uin.unwrap_or(""),
+                                opts.qq_guid.unwrap_or(""),
+                            )?;
+                            fetched_from_api = true;
+                            k
+                        }
+                        #[cfg(not(feature = "net"))]
+                        {
+                            let _ = (&song_mid, &file_mid, &raw_filename);
+                            return Err("This musicex file has no embedded key and requires an ekey resolved by the caller.".to_string());
+                        }
+                    }
                 }
             };
             musicex_cache_key = Some(ck);
@@ -605,6 +626,65 @@ pub fn decode_file(input_path: &Path, output_dir: &Path, opts: &QmcDecodeOptions
         format: format.to_string(),
         fetched_from_api,
         used_cache,
+    })
+}
+
+pub struct QmcDecodedBuffer {
+    pub audio: Vec<u8>,
+    pub format: String,
+}
+
+/// Pure in-memory decode for QMCv2 / `musicex` v1 buffers (handles embedded
+/// keys, caller-supplied `ekey`, `0x7fff` MapCipher wrap, and final CRC-16 byte
+/// recovery before the 15-byte `TENCENT_FLAC_TRAILER`).
+pub fn decrypt_buffer(input: &[u8], supplied_ekey: Option<&str>) -> Result<QmcDecodedBuffer> {
+    if input.is_empty() {
+        return Err("QMC: empty input".to_string());
+    }
+    let file_len = input.len() as u64;
+    let mut cursor = std::io::Cursor::new(input);
+    let detected = detect_key_from_reader(&mut cursor, file_len)?;
+    let (ekey, audio_offset, audio_len, is_musicex) = match detected {
+        Some(DetectedKey::Embedded { ekey, audio_offset, audio_len }) => (ekey, audio_offset, audio_len, false),
+        Some(DetectedKey::Musicex { audio_offset, audio_len, .. }) => {
+            let k = supplied_ekey
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "This musicex file has no embedded key and requires an ekey resolved by the caller.".to_string())?;
+            (k.to_string(), audio_offset, audio_len, true)
+        }
+        None => {
+            let k = supplied_ekey
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "No embedded key found in this QMCv2 file.".to_string())?;
+            (k.to_string(), 0, file_len, false)
+        }
+    };
+    let derived = derive_qmc_key(&ekey)?;
+    let cipher = Qmc2Cipher::new(derived)?;
+    let start = audio_offset as usize;
+    let end = (audio_offset + audio_len) as usize;
+    if end > input.len() {
+        return Err("QMC audio range exceeds buffer length".to_string());
+    }
+    let mut audio = input[start..end].to_vec();
+    cipher.apply(&mut audio, 0);
+    let probe_len = audio.len().min(16);
+    let Some(format) = sniff_audio_format(&audio[..probe_len]) else {
+        return Err("QMCv2 decryption failed: decrypted data is not a recognized audio stream.".to_string());
+    };
+    if is_musicex && format == "flac" && audio_offset + audio_len + 16 <= file_len {
+        let mut lookahead = [0u8; 16];
+        lookahead.copy_from_slice(&input[end..end + 16]);
+        cipher.apply(&mut lookahead, audio_len);
+        if lookahead[1..16] == TENCENT_FLAC_TRAILER {
+            audio.push(lookahead[0]);
+        }
+    }
+    Ok(QmcDecodedBuffer {
+        audio,
+        format: format.to_string(),
     })
 }
 

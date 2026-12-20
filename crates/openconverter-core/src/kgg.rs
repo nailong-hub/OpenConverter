@@ -216,6 +216,41 @@ pub fn decode_file(
     })
 }
 
+pub struct KggDecodedBuffer {
+    pub audio: Vec<u8>,
+    pub format: String,
+    pub stripped_trailer: bool,
+}
+
+/// Pure in-memory decode for KuGou KGG v5 buffers using a single caller-supplied
+/// encoded ekey (strips the trailing 15-byte `TENCENT_FLAC_TRAILER` when present).
+pub fn decrypt_buffer(input: &[u8], encoded_ekey: &str) -> Result<KggDecodedBuffer> {
+    let hdr = parse_header(input)?;
+    if hdr.crypto_version != 5 {
+        return Err(format!("KGG crypto version {} belongs to the legacy decoder", hdr.crypto_version));
+    }
+    if input.len() <= hdr.header_length {
+        return Err("KGG audio data is empty".to_string());
+    }
+    let v1_key = unwrap_ekey(encoded_ekey)?;
+    let cipher = Qmc2Cipher::new(v1_key)?;
+    let mut audio = input[hdr.header_length..].to_vec();
+    cipher.apply(&mut audio, 0);
+    let probe_len = audio.len().min(16);
+    let format = sniff_audio_format(&audio[..probe_len]).unwrap_or("mp3");
+    let mut stripped_trailer = false;
+    let tlen = TENCENT_FLAC_TRAILER.len();
+    if format == "flac" && audio.len() > tlen && audio[audio.len() - tlen..] == TENCENT_FLAC_TRAILER {
+        audio.truncate(audio.len() - tlen);
+        stripped_trailer = true;
+    }
+    Ok(KggDecodedBuffer {
+        audio,
+        format: format.to_string(),
+        stripped_trailer,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

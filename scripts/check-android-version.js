@@ -91,11 +91,17 @@ function main() {
   const android = readAndroidVersion();
   const desktop = readDesktopVersion();
   const coreVer = readCargoVersion(path.join('crates', 'openconverter-core', 'Cargo.toml'));
+  const uniffiVer = readCargoVersion(path.join('crates', 'openconverter-uniffi', 'Cargo.toml'));
   const tauriCargoVer = readCargoVersion(path.join('src-tauri', 'Cargo.toml'));
   const tauriConfVer = readTauriVersion();
-  console.log(`Versions: desktop=${desktop}, core=${coreVer || 'n/a'}, tauriCargo=${tauriCargoVer || 'n/a'}, tauriConf=${tauriConfVer || 'n/a'}, android=${android.versionName} (code=${android.versionCode})`);
+  console.log(`Versions: desktop=${desktop}, core=${coreVer || 'n/a'}, uniffi=${uniffiVer || 'n/a'}, tauriCargo=${tauriCargoVer || 'n/a'}, tauriConf=${tauriConfVer || 'n/a'}, android=${android.versionName} (code=${android.versionCode})`);
 
-  for (const [label, v] of [['crates/openconverter-core/Cargo.toml', coreVer], ['src-tauri/Cargo.toml', tauriCargoVer], ['src-tauri/tauri.conf.json', tauriConfVer]]) {
+  for (const [label, v] of [
+    ['crates/openconverter-core/Cargo.toml', coreVer],
+    ['crates/openconverter-uniffi/Cargo.toml', uniffiVer],
+    ['src-tauri/Cargo.toml', tauriCargoVer],
+    ['src-tauri/tauri.conf.json', tauriConfVer],
+  ]) {
     if (v && v !== desktop) {
       throw new Error(`Version mismatch: package.json=${desktop}, ${label}=${v}`);
     }

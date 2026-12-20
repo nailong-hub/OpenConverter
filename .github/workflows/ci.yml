@@ -60,3 +60,63 @@ jobs:
       - name: Run Android JVM unit tests
         working-directory: android
         run: ./gradlew testDebugUnitTest --no-daemon
+
+  rust:
+    name: Rust core + UniFFI tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test openconverter-core (default desktop features)
+        working-directory: crates/openconverter-core
+        run: cargo test --locked
+
+      - name: Test openconverter-core (offline Android feature set)
+        working-directory: crates/openconverter-core
+        run: cargo test --locked --no-default-features
+
+      - name: Test openconverter-uniffi and build uniffi-bindgen
+        working-directory: crates/openconverter-uniffi
+        run: |
+          cargo test --locked
+          cargo build --locked --features bindgen
+
+  android-rust-uniffi:
+    name: Android UniFFI cross-compile & tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Android .so libs and regenerate Kotlin bindings
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: bash android/scripts/build-rust-android.sh
+
+      - name: Fetch ffmpeg-kit AAR (SHA-256 verified)
+        run: bash android/scripts/fetch-ffmpeg-kit.sh
+
+      - name: Run Android JVM unit tests and debug APK build
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon

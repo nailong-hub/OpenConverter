@@ -15,6 +15,7 @@ pub const TENCENT_FLAC_TRAILER: [u8; 15] = [
     0x46, 0x3c, 0x36, 0x0e, 0x55, 0xff, 0xf0,
 ];
 
+#[cfg(feature = "net")]
 pub fn http_agent() -> ureq::Agent {
     let connector = std::sync::Arc::new(
         native_tls::TlsConnector::new().expect("failed to initialize native TLS connector"),

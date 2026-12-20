@@ -135,10 +135,13 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // JNA runtime required by UniFFI Kotlin bindings (uniffi 0.29.x).
+    implementation("net.java.dev.jna:jna:5.16.0@aar")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("net.java.dev.jna:jna:5.16.0")
     // Real JSON for JVM unit tests (the Android stub `org.json` is throw-on-call on JVM)
     testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")

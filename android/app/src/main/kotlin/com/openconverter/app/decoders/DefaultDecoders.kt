@@ -32,4 +32,42 @@ object DefaultDecoders {
             listOf(NcmDecoder, UcDecoder, qmc, KgmDecoder, KggV5Decoder(kggKeys), KwmDecoder),
         )
     }
+
+    /**
+     * Opt-in registry routing `.ncm`, QQ `.mflac*`/`.mgg*`, and `.kgg` v5 to
+     * UniFFI Rust core adapters (falling back to Kotlin only when the native
+     * library is unavailable). Legacy formats stay on Kotlin decoders.
+     *
+     * Note: [DecoderRegistry] keeps the last decoder registered per extension,
+     * so `rustQmc` is listed after `qmc` to override only `.mflac*`/`.mgg*`.
+     */
+    fun registryWithRustCore(
+        kggKeys: KggKeyProvider,
+        qqKeyClient: QqMusicKeyClient? = null,
+        cacheDir: File? = null,
+        backend: RustCoreBackend = UniffiRustCoreBackend,
+    ): DecoderRegistry {
+        val resolver: ((MusicexMeta) -> String)? = qqKeyClient?.let { client -> { meta -> client.resolveEkey(meta) } }
+        val qmc: StreamingDecoder = if (resolver != null) {
+            QmcDecoder.withMusicexResolver(cacheDir = cacheDir, musicexResolver = resolver)
+        } else {
+            QmcDecoder
+        }
+        val rustNcm = RustNcmDecoder(backend = backend, cacheDir = cacheDir, fallback = NcmDecoder)
+        val rustQmc = RustQmcDecoder(
+            backend = backend,
+            cacheDir = cacheDir,
+            musicexResolver = resolver,
+            fallback = qmc,
+        )
+        val rustKgg = RustKggV5Decoder(
+            keyProvider = kggKeys,
+            backend = backend,
+            cacheDir = cacheDir,
+            fallback = KggV5Decoder(kggKeys),
+        )
+        return DecoderRegistry(
+            listOf(rustNcm, UcDecoder, qmc, rustQmc, KgmDecoder, rustKgg, KwmDecoder),
+        )
+    }
 }

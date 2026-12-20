@@ -9,3 +9,4 @@ app/libs/*.aar
 !app/libs/.gitkeep
 captures/
 .idea/
+app/src/main/jniLibs/**/*.so
