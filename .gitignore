@@ -85,3 +85,7 @@ promo-video/
 *.jks
 *.keystore
 android/local.properties
+
+# Rust build outputs
+target/
+crates/*/target/
