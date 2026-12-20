@@ -603,12 +603,11 @@ function bindEvents() {
     await withBusy(btn, async () => {
       const res = await api.invoke('qqmusic:extractCookie');
       if (res.ok) {
-        $('qq-cookie-input').value = res.cookie;
-        await api.invoke('config:set', { patch: { qqCookie: res.cookie, qqGuid: res.guid, qqUin: res.uin } });
+        // Session stays strictly in main-process memory (never echoed into renderer or plaintext config).
         toast(t('toast_qq_scan_success', { uin: res.uin }), 'ok');
         kind = 'ok';
       } else {
-        toast(res.error || 'Failed to scan memory', 'error');
+        toast(res.error || 'Failed to detect QQ Music login session', 'error');
       }
     });
     flashButton(btn, kind);

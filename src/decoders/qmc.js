@@ -34,7 +34,7 @@ function writeCachedEkey(cachePath, cacheKey, ekey) {
 async function fetchEkeyFromApi(songMid, fileMid, cookie, opts = {}) {
   if (!cookie) return null;
   let uin = opts.qqUin || '';
-  const uinMatch = cookie.match(/qqmusic_uin=o?(\d+)/) || cookie.match(/(?:^|;\s*)uin=o?(\d+)/) || cookie.match(/qm_hideuin=o?(\d+)/) || cookie.match(/uid=o?(\d+)/) || cookie.match(/ptui_loginuin=o?([^;]+)/);
+  const uinMatch = cookie.match(/qqmusic_uin=o?(\d+)/i) || cookie.match(/qm_hideuin=o?(\d+)/i) || cookie.match(/p_uin=o?(\d+)/i) || cookie.match(/(?:^|[;&\s])uin=o?(\d+)/i) || cookie.match(/(?:^|[;&\s])uid=o?(\d+)/i) || cookie.match(/ptui_loginuin=o?(\d+)/i);
   if (uinMatch) uin = uinMatch[1].replace(/^o0*/, ''); // strip leading o and zeros
   uin = String(uin).replace(/^o?0*/, '');
   if (!uin) return null;
@@ -80,7 +80,8 @@ async function fetchEkeyFromApi(songMid, fileMid, cookie, opts = {}) {
       headers: {
         'Content-Type': 'application/json',
         'Cookie': cookie,
-        'User-Agent': 'QQMusic/21'
+        'Referer': 'https://y.qq.com/',
+        'User-Agent': 'QQMusic/21',
       },
       body: JSON.stringify(requestData).replace('"UIN_PLACEHOLDER"', uin)
     });
@@ -89,12 +90,13 @@ async function fetchEkeyFromApi(songMid, fileMid, cookie, opts = {}) {
     if (midurlinfo && midurlinfo.length > 0) {
       const ekey = midurlinfo[0].ekey;
       if (ekey) return ekey;
-      // If ekey is empty but midurlinfo exists, the API rejected us
-      throw new Error(`API rejected request. Response: ${JSON.stringify(result.req_1.data)}`);
+      const ret = result?.req_1?.data?.retcode ?? '';
+      const itemRes = midurlinfo[0]?.result ?? '';
+      throw new Error(`API rejected request (musicex ekey unavailable, retcode=${ret}, result=${itemRes})`);
     }
-    throw new Error(`Invalid API response: ${JSON.stringify(result)}`);
+    throw new Error('Invalid API response for musicex ekey');
   } catch (err) {
-    console.error('fetchEkeyFromApi error:', err);
+    // Never log API payloads, cookies, or user identifiers.
     throw err;
   }
 }
@@ -105,6 +107,9 @@ async function fetchEkeyFromApi(songMid, fileMid, cookie, opts = {}) {
 const V1_OFFSET_BOUNDARY = 0x7fff;
 const V2_KEY_SIZE = 128;
 const KEY_COMPRESS_INDEX_OFFSET = 71214;
+// Constant 15-byte marker observed right after the final FLAC CRC byte and
+// before the 192-byte musicex v1 footer across real QQ Music .mflac files.
+const MUSICEX_FLAC_TRAILER = Buffer.from('f000ff0f44444048463c360e55fff0', 'hex');
 const EXT_MAP_V1 = {
   '.qmc0': 'mp3',
   '.qmc3': 'mp3',
@@ -498,7 +503,7 @@ function applyMaskRange(buf, mask, start) {
   const len = buf.length;
   for (let i = 0; i < len; i++) {
     const idx = start + i;
-    buf[i] ^= mask[idx < 32768 ? idx : idx % 32768];
+    buf[i] ^= mask[idx < 32768 ? idx : idx % V1_OFFSET_BOUNDARY];
   }
 }
 
@@ -690,23 +695,28 @@ async function decodeV2File(inputPath, outputDir, opts = {}) {
     }
 
     const derivedKey = qmcDeriveKey(ekey);
-    const probe = derivedKey.length > 300
-      ? (() => {
-          const rc4 = new QmcRC4Cipher(derivedKey);
-          return streamDecrypt(fd, audioOffset, audioLen, tmpPath, (chunk, start) => {
-            rc4.decrypt(chunk, start);
-          });
-        })()
-      : (() => {
-          const mask = getMapMask(derivedKey);
-          return streamDecrypt(fd, audioOffset, audioLen, tmpPath, (chunk, start) => {
-            applyMaskRange(chunk, mask, start);
-          });
-        })();
+    const rc4 = derivedKey.length > 300 ? new QmcRC4Cipher(derivedKey) : null;
+    const mapMask = rc4 ? null : getMapMask(derivedKey);
+    const decryptChunk = rc4
+      ? (chunk, start) => rc4.decrypt(chunk, start)
+      : (chunk, start) => applyMaskRange(chunk, mapMask, start);
+    const probe = streamDecrypt(fd, audioOffset, audioLen, tmpPath, decryptChunk);
 
     const fmt = detectAudioFormat(probe);
     if (!fmt) {
       throw new Error(`QMCv2 decryption failed: decrypted data is not a recognized audio stream (expected ${outExtHint}). The ekey / QQ Music Cookie may be expired or mismatched.`);
+    }
+    // Real QQ Music musicex v1 .mflac files place the final FLAC CRC-16 byte at
+    // (len - 16 - tailSize), followed by the 15-byte MUSICEX_FLAC_TRAILER before
+    // the 192-byte footer (len - tailSize). Append that 1 byte only on exact match.
+    if (detected?.format === 'musicex' && fmt === 'flac' && audioOffset + audioLen + 16 <= stat.size) {
+      const lookahead = readAt(fd, audioOffset + audioLen, 16);
+      if (lookahead.length === 16) {
+        decryptChunk(lookahead, audioLen);
+        if (lookahead.subarray(1, 16).equals(MUSICEX_FLAC_TRAILER)) {
+          fs.appendFileSync(tmpPath, lookahead.subarray(0, 1));
+        }
+      }
     }
     if (fetchedFromApi && musicexCacheKey && opts.ekeyCachePath) {
       writeCachedEkey(opts.ekeyCachePath, musicexCacheKey, ekey);

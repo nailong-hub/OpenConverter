@@ -58,6 +58,8 @@ let mainWindow = null;
 // Active conversion jobs (for cancel)
 const activeJobs = new Map();
 let jobCounter = 0;
+// In-memory auto-detected QQ Music session (never persisted to plaintext config or logged).
+let memoryQqSession = null;
 
 function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
@@ -139,22 +141,23 @@ async function decodeOptsFor(inputPath) {
   const opts = {};
 
   if (decoders.listRequiresEkey().includes(ext)) {
+    const manualCookie = cfg.qqCookie || '';
     Object.assign(opts, {
       ekey: cfg.qmcEkey,
-      qqCookie: cfg.qqCookie,
-      qqGuid: cfg.qqGuid,
-      qqUin: cfg.qqUin,
+      qqCookie: manualCookie || memoryQqSession?.cookie || '',
+      qqGuid: manualCookie ? cfg.qqGuid : (memoryQqSession?.guid || ''),
+      qqUin: manualCookie ? cfg.qqUin : (memoryQqSession?.uin || ''),
       ekeyCachePath: path.join(app.getPath('userData'), 'qmc-ekey-cache.json'),
     });
     if (!opts.qqCookie && process.platform === 'win32') {
       try {
         const authRes = await qqmusicAuth.extractCookie();
         if (authRes.ok && authRes.cookie) {
+          memoryQqSession = { cookie: authRes.cookie, guid: authRes.guid, uin: authRes.uin };
           Object.assign(opts, { qqCookie: authRes.cookie, qqGuid: authRes.guid, qqUin: authRes.uin });
-          config.set({ qqCookie: authRes.cookie, qqGuid: authRes.guid, qqUin: authRes.uin });
         }
-      } catch (err) {
-        console.error('Auto-extract cookie failed:', err);
+      } catch {
+        // Keep silent; decoder will surface a classified Chinese message asking to open QQ Music.
       }
     }
   }
@@ -225,9 +228,9 @@ const HANDLERS = {
             outputBaseName = prepared.outputBaseName;
             convInput = prepared.tempPath;
           }
-          const decodeOpts = isLink ? {} : await decodeOptsFor(inputPath);
+          let decodeOpts = isLink ? {} : await decodeOptsFor(inputPath);
           if (controller.signal.aborted) throw new Error('aborted');
-          const r = await pipeline.convertOne({
+          const convBase = {
             inputPath: convInput, outputDir, format, quality, decodeOpts, ffmpegBin, ffprobeBin,
             ncmLyricsEnabled: config.get().ncmLyricsEnabled !== false,
             onlineCoverEnabled: config.get().onlineCoverEnabled !== false,
@@ -237,7 +240,38 @@ const HANDLERS = {
             onProgress: ({ stage, percent }) => {
               if (stage !== 'done' && !controller.signal.aborted) send('convert:progress', { jobId, filePath: inputPath, stage, percent });
             },
-          });
+          };
+          let r;
+          try {
+            r = await pipeline.convertOne(convBase);
+          } catch (firstErr) {
+            const cFirst = firstErr.message === 'aborted' ? null : classifyError(firstErr);
+            // If an auto-detected in-memory session expired or hit a truncated key, try remaining candidates once.
+            if (!isLink && cFirst?.code === 'auth_required' && !config.get().qqCookie && process.platform === 'win32') {
+              const tried = new Set(memoryQqSession?.cookie ? [memoryQqSession.cookie] : []);
+              memoryQqSession = null;
+              const candRes = await qqmusicAuth.extractCookieCandidates().catch(() => null);
+              const list = candRes?.ok ? candRes.candidates : [];
+              let lastErr = firstErr;
+              for (const cand of list.slice(0, 6)) {
+                if (tried.has(cand.cookie)) continue;
+                tried.add(cand.cookie);
+                try {
+                  r = await pipeline.convertOne({ ...convBase, decodeOpts: { ...decodeOpts, qqCookie: cand.cookie, qqGuid: cand.guid, qqUin: cand.uin } });
+                  memoryQqSession = cand;
+                  lastErr = null;
+                  break;
+                } catch (retryErr) {
+                  if (retryErr.message === 'aborted') throw retryErr;
+                  lastErr = retryErr;
+                  if (classifyError(retryErr).code !== 'auth_required') break;
+                }
+              }
+              if (lastErr) throw lastErr;
+            } else {
+              throw firstErr;
+            }
+          }
           results[index] = { jobId, inputPath, outputPath: r.outputPath, format: r.format, durationMs: r.durationMs, warning: r.warning || null };
           send('convert:progress', { jobId, filePath: inputPath, stage: 'done', percent: 100, outputPath: r.outputPath, durationMs: r.durationMs, warning: r.warning || null });
           appendToHistory({
@@ -365,7 +399,16 @@ const HANDLERS = {
 
   'ffmpeg:check': async () => ffmpeg.checkFfmpeg({ ffmpegBin: binPaths().ffmpegBin }),
 
-  'qqmusic:extractCookie': async () => qqmusicAuth.extractCookie(),
+  'qqmusic:extractCookie': async () => {
+    const res = await qqmusicAuth.extractCookie();
+    if (res.ok && res.cookie) {
+      memoryQqSession = { cookie: res.cookie, guid: res.guid, uin: res.uin };
+      // Return only non-sensitive status metadata to renderer (never echo raw credentials back unnecessarily).
+      const uinTail = res.uin.length > 4 ? `****${res.uin.slice(-4)}` : '****';
+      return { ok: true, source: res.source, uin: uinTail };
+    }
+    return { ok: false, code: res.code, error: res.error };
+  },
 
   'kgg:importFile': async () => {
     const r = await dialog.showOpenDialog(mainWindow, {

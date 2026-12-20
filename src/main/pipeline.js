@@ -323,9 +323,30 @@ async function convertStaged(job) {
   if (lrc && EMBED_LYRICS_FORMATS.has(format)) {
     metadataFile = decryptedPath + '.ffmetadata';
     try {
-      writeFfmetadata(metadataFile, { ...(tags || {}), lyrics: lrc });
-    } catch {
+      let existingTags = {};
+      try {
+        existingTags = await ffmpeg.probeTags(decryptedPath, { ffprobeBin, signal });
+      } catch (err) {
+        if (err.message === 'aborted') throw err;
+        existingTags = {};
+      }
+      // `-map_metadata <idx>` replaces input 0's container tags with the
+      // FFMETADATA1 file, so merge probed tags first and let explicit decoder
+      // tags override case-insensitively before setting lyrics.
+      const merged = { ...existingTags };
+      const overrideKeys = new Set(
+        Object.keys(tags || {})
+          .filter((k) => tags[k] !== undefined && tags[k] !== null && String(tags[k]).length > 0)
+          .map((k) => k.toLowerCase()),
+      );
+      overrideKeys.add('lyrics');
+      for (const k of Object.keys(merged)) {
+        if (overrideKeys.has(k.toLowerCase())) delete merged[k];
+      }
+      writeFfmetadata(metadataFile, { ...merged, ...(tags || {}), lyrics: lrc });
+    } catch (err) {
       safeUnlink(metadataFile);
+      if (err.message === 'aborted') throw err;
       metadataFile = null;
     }
   }

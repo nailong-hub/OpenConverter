@@ -137,6 +137,41 @@ test('qmc musicex: without cookie throws actionable message', async () => {
   }
 });
 
+test('qmc musicex: recovers final FLAC byte before constant 15-byte trailer', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-musicex-trailer-'));
+  const origFetch = global.fetch;
+  try {
+    const flac = makeValidFlacPayload(512);
+    flac[flac.length - 1] = 0xb1; // simulates final FLAC CRC-16 byte sitting at len - 208
+    const trailer15 = Buffer.from('f000ff0f44444048463c360e55fff0', 'hex');
+    const ekeyRaw = Buffer.alloc(64, 0x37).toString('base64');
+    // Encrypt flac + 15-byte trailer together, then append the 192-byte footer (inclusive tailSize=192).
+    const encStream = qmc.decryptV2Buffer(Buffer.concat([flac, trailer15]), ekeyRaw);
+    const footer192 = Buffer.alloc(192, 0);
+    footer192.writeUInt32LE(123456, 0);
+    Buffer.from('000ThqP30Wzpcy', 'utf16le').copy(footer192, 12);
+    Buffer.from('F0M0004M1llh41p23p.mflac', 'utf16le').copy(footer192, 72);
+    footer192.writeUInt32LE(192, 176);
+    footer192.writeUInt32LE(1, 180);
+    Buffer.from('musicex\0', 'latin1').copy(footer192, 184);
+
+    const inPath = path.join(tmpDir, 'F0M0004M1llh41p23p.mflac');
+    fs.writeFileSync(inPath, Buffer.concat([encStream, footer192]));
+    global.fetch = async () => ({ json: async () => ({ req_1: { data: { midurlinfo: [{ ekey: ekeyRaw }] } } }) });
+
+    const res = await qmc.decodeFile(inPath, path.join(tmpDir, 'out'), {
+      qqCookie: 'qqmusic_uin=123456789; qqmusic_guid=99887766; qqmusic_key=fake',
+    });
+    assert.strictEqual(res.format, 'flac');
+    const recovered = fs.readFileSync(res.outputPath);
+    assert.strictEqual(recovered.length, flac.length, 'must include final FLAC byte and strip 15-byte trailer');
+    assert.ok(recovered.equals(flac));
+  } finally {
+    global.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('qmc STag tail without key asks for redacted head/tail sample only', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-stag-tail-'));
   try {

@@ -76,7 +76,17 @@ object QmcDecoder : StreamingDecoder {
         }
     }
 
-    private data class DetectedKey(val ekey: ByteArray, val audioOffset: Long, val audioLen: Long)
+    private val MUSICEX_FLAC_TRAILER = byteArrayOf(
+        0xf0.toByte(), 0x00, 0xff.toByte(), 0x0f, 0x44, 0x44, 0x40, 0x48,
+        0x46, 0x3c, 0x36, 0x0e, 0x55, 0xff.toByte(), 0xf0.toByte()
+    )
+
+    private data class DetectedKey(
+        val ekey: ByteArray,
+        val audioOffset: Long,
+        val audioLen: Long,
+        val isMusicex: Boolean = false
+    )
 
     private fun parseMusicexMeta(tailBytes: ByteArray): MusicexMeta {
         val songMid = String(tailBytes, 28, 60, Charsets.UTF_16LE).trimEnd('\u0000')
@@ -550,6 +560,24 @@ object QmcDecoder : StreamingDecoder {
                     ?: throw IllegalArgumentException("QQ audio could not be decoded: a key is missing or this layout is unsupported")
             }
         }
+        // Real QQ Music musicex v1 .mflac files place the final FLAC CRC-16 byte at
+        // (len - 16 - tailSize) followed by MUSICEX_FLAC_TRAILER before the 192-byte footer.
+        if (detected != null && detected.isMusicex && format == "flac" && audioOffset + audioLen + 16L <= size) {
+            val lookahead = readRaf(raf, audioOffset + audioLen, 16)
+            if (rc4 != null) {
+                rc4.decrypt(lookahead, audioLen, 16)
+            } else {
+                applyMaskRange(lookahead, 16, audioLen, mask!!)
+            }
+            var matched = true
+            for (i in 0 until MUSICEX_FLAC_TRAILER.size) {
+                if (lookahead[i + 1] != MUSICEX_FLAC_TRAILER[i]) {
+                    matched = false
+                    break
+                }
+            }
+            if (matched) output.write(lookahead, 0, 1)
+        }
         return format
     }
 
@@ -575,7 +603,7 @@ object QmcDecoder : StreamingDecoder {
                         throw IllegalArgumentException("QQ Music VIP Cookie required or cookie expired (empty ekey)")
                     }
                     val tailSize = ByteBuffer.wrap(readRaf(raf, len - 16L, 4)).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
-                    return DetectedKey(Base64Decoder.decode(ekeyB64), 0L, len - 16L - tailSize)
+                    return DetectedKey(Base64Decoder.decode(ekeyB64), 0L, len - 16L - tailSize, isMusicex = true)
                 }
                 throw IllegalArgumentException("This file was encrypted with a newer QQ Music client (musicex) without an embedded key. Please provide your QQ Music Cookie in Settings to unlock it.")
             }

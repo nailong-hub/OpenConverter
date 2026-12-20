@@ -104,6 +104,35 @@ function runFfprobeDuration(filePath, opts = {}) {
   });
 }
 
+function runFfprobeTags(filePath, opts = {}) {
+  const ffprobeBin = opts.ffprobeBin || 'ffprobe';
+  const { signal } = opts;
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(new Error('aborted')); return; }
+    const proc = spawn(ffprobeBin, ['-v', 'error', '-show_entries', 'format_tags', '-of', 'json', filePath], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const onAbort = () => { proc.kill('SIGTERM'); };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    let out = '';
+    proc.stdout.on('data', (c) => { out += c.toString(); });
+    proc.on('close', () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      if (signal?.aborted) { reject(new Error('aborted')); return; }
+      try {
+        const parsed = JSON.parse(out);
+        const raw = parsed?.format?.tags;
+        resolve(raw && typeof raw === 'object' ? raw : {});
+      } catch {
+        resolve({});
+      }
+    });
+    proc.on('error', () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      if (signal?.aborted) reject(new Error('aborted'));
+      else resolve({});
+    });
+  });
+}
+
 /**
  * Check that ffmpeg is runnable and return its version string.
  * Resolves `{ ok: true, version }` or `{ ok: false, error }` — never rejects.
@@ -193,4 +222,4 @@ async function run(inputPath, outputPath, options = {}) {
   return { outputPath };
 }
 
-module.exports = { run, buildArgs, clampBitrate, checkFfmpeg, probeDuration: runFfprobeDuration, COVER_CAPABLE, LOSSLESS };
+module.exports = { run, buildArgs, clampBitrate, checkFfmpeg, probeDuration: runFfprobeDuration, probeTags: runFfprobeTags, COVER_CAPABLE, LOSSLESS };

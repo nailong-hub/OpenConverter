@@ -486,3 +486,33 @@ test('convertOne: healthy input produces no truncation warning', { skip: skipNoF
   });
   assert.ok(!r.warning, 'healthy input must not warn');
 });
+
+test('convertOne: embedding companion lyrics preserves existing container tags when decoder emits no tags', { skip: skipNoFfmpeg }, async () => {
+  const rawFlac = path.join(OUT_DIR, 'tagged-src.flac');
+  execFileSync('ffmpeg', [
+    '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2',
+    '-ac', '1', '-ar', '22050', '-c:a', 'flac',
+    '-metadata', 'title=Original Title',
+    '-metadata', 'artist=Original Artist',
+    '-metadata', 'album=Original Album',
+    rawFlac,
+  ], { stdio: 'pipe' });
+  const qmcPath = path.join(OUT_DIR, 'tagged-src.qmcflac');
+  fs.writeFileSync(qmcPath, qmc.decryptV1Buffer(fs.readFileSync(rawFlac)));
+  fs.writeFileSync(path.join(OUT_DIR, 'tagged-src.lrc'), '[00:00.00]Hello World\n', 'utf8');
+
+  const r = await pipeline.convertOne({
+    inputPath: qmcPath,
+    outputDir: path.join(OUT_DIR, 'tagged-lrc-out'),
+    format: 'flac',
+  });
+  const tagsJson = JSON.parse(execFileSync('ffprobe', [
+    '-v', 'error', '-show_entries', 'format_tags', '-of', 'json', r.outputPath,
+  ], { encoding: 'utf8' }));
+  const tags = {};
+  for (const [k, v] of Object.entries(tagsJson.format?.tags || {})) tags[k.toLowerCase()] = v;
+  assert.strictEqual(tags.title, 'Original Title');
+  assert.strictEqual(tags.artist, 'Original Artist');
+  assert.strictEqual(tags.album, 'Original Album');
+  assert.match(tags.lyrics || '', /Hello World/);
+});

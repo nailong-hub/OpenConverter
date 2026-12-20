@@ -142,6 +142,37 @@ async function test() {
     }
   }
 
+  // --- Test 6: >64KB payload crosses 0x7fff boundary (catches % 32768 regression) ---
+  console.log('Test 6: >64KB MapCipher round-trip across 0x7fff boundary...');
+  {
+    const rawKey = Buffer.from(Array.from({ length: 256 }, (_, i) => (i * 13 + 5) & 0xff));
+    const testEkey = rawKey.toString('base64');
+    const derived = require('../src/decoders/qmc').keyCompress(rawKey);
+    // Construct >70KB pseudo-FLAC buffer so both 32767 and 65535 boundaries are crossed.
+    const plain = Buffer.alloc(70000);
+    Buffer.from('fLaC', 'ascii').copy(plain, 0);
+    plain[4] = 0x80; plain[7] = 34;
+    for (let i = 42; i < plain.length; i++) plain[i] = (i * 31 + 7) & 0xff;
+    // Note: derive key matching qmcDeriveKey fallback (raw bytes length 256)
+    const cipher = Buffer.alloc(plain.length);
+    for (let i = 0; i < plain.length; i++) {
+      const off = i > 0x7fff ? i % 0x7fff : i;
+      cipher[i] = plain[i] ^ derived[off % 128];
+    }
+    const bigIn = path.join(OUT_DIR, 'boundary.mflac0');
+    fs.writeFileSync(bigIn, cipher);
+    const { outputPath, format } = await decodeV2File(bigIn, OUT_DIR, { ekey: testEkey });
+    const recovered = fs.readFileSync(outputPath);
+    if (format === 'flac' && recovered.equals(plain)) {
+      console.log(`  ✓ PASS (${plain.length} bytes matched across 0x7fff/0x10000 boundaries)`);
+    } else {
+      let firstDiff = -1;
+      for (let i = 0; i < plain.length; i++) if (recovered[i] !== plain[i]) { firstDiff = i; break; }
+      console.log(`  FAIL: format=${format}, firstDiff=${firstDiff}`);
+      failed++;
+    }
+  }
+
   if (failed > 0) {
     console.log(`\n${failed} test(s) failed.`);
     process.exit(1);
