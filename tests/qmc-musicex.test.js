@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const qmc = require('../src/decoders/qmc');
+const { classifyError } = require('../src/main/error-classifier');
 
 function makeValidFlacPayload(size = 512) {
   const buf = Buffer.alloc(size, 0xaa);
@@ -31,6 +32,7 @@ function buildMusicexTail(songMid, filename, extraSize = 0) {
 test('qmc musicex: preserves _L / variant filenames when fetching ekey', async () => {
   const cases = [
     { songMid: '0039MnYb0qxYhV', rawFilename: 'F0000039MnYb0qxYhV.mflac', ext: '.mflac' },
+    { songMid: '000ThqP30Wzpcy', rawFilename: 'F0M0004M1llh41p23p.mflac', ext: '.mflac' },
     { songMid: '0039MnYb0qxYhV', rawFilename: 'F0000039MnYb0qxYhV_L.mflac', ext: '.mflac' },
     { songMid: '0039MnYb0qxYhV', rawFilename: 'F0000039MnYb0qxYhV.mflac2', ext: '.mflac2' },
     { songMid: '001AbCdEfGhIjK', rawFilename: 'O600001AbCdEfGhIjK.mgg', ext: '.mgg' },
@@ -115,11 +117,21 @@ test('qmc musicex: without cookie throws actionable message', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-musicex-nocookie-'));
   try {
     const inPath = path.join(tmpDir, 'song.mflac');
-    fs.writeFileSync(inPath, Buffer.concat([makeValidFlacPayload(128), buildMusicexTail('0039MnYb0qxYhV', 'F0000039MnYb0qxYhV.mflac')]));
+    fs.writeFileSync(inPath, Buffer.concat([makeValidFlacPayload(128), buildMusicexTail('000ThqP30Wzpcy', 'F0M0004M1llh41p23p.mflac', 8)]));
     await assert.rejects(
       qmc.decodeFile(inPath, path.join(tmpDir, 'out'), {}),
-      /Cookie/i,
+      (err) => {
+        assert.match(err.message, /musicex/i);
+        assert.match(err.message, /Cookie/i);
+        const c = classifyError(err);
+        assert.strictEqual(c.code, 'auth_required');
+        assert.match(c.message, /musicex/);
+        return true;
+      },
     );
+    const rej = classifyError(new Error('API rejected request. Response: {"retcode":0}'));
+    assert.strictEqual(rej.code, 'auth_required');
+    assert.match(rej.message, /ekey/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

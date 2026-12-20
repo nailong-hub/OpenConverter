@@ -64,14 +64,14 @@ function classifyError(errOrMessage, opts = {}) {
     return { code: 'variant_unsupported', message: detail, raw };
   }
 
-  // Login / cookie required (musicex, YouTube age/sign-in)
+  // Login / cookie required (musicex, YouTube age/sign-in, empty ekey rejection)
   if (
     /musicex/i.test(raw) ||
-    /qq music vip cookie required|cookie expired|provide your qq music cookie/i.test(raw) ||
+    /qq music vip cookie required|cookie expired|provide your qq music cookie|api rejected request/i.test(raw) ||
     /sign in to confirm|age.?restrict|需登录态访问/i.test(raw)
   ) {
-    const detail = /musicex/i.test(raw)
-      ? '新版 QQ 音乐 (musicex) 未内嵌密钥：请在设置中导入/扫描 QQ 音乐 Cookie（仅存本机、直连平台）后重试'
+    const detail = /musicex|api rejected request/i.test(raw)
+      ? '新版 QQ 音乐 (musicex) 未内嵌密钥或接口拒绝返回 ekey：请在本机设置中配置/更新有权访问该曲目的 QQ 音乐 Cookie（仅存本机、直连平台，不上传）后重试'
       : MESSAGES.auth_required;
     return { code: 'auth_required', message: detail, raw };
   }

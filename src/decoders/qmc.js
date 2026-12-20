@@ -678,7 +678,7 @@ async function decodeV2File(inputPath, outputDir, opts = {}) {
           fetchedFromApi = true;
         }
         if (!ekey) {
-          throw new Error('QQ Music VIP Cookie required (or cookie expired). Please log into QQ Music with a VIP account, play a VIP song, and click Settings -> Scan QQ Music Memory.');
+          throw new Error('This musicex file has no embedded key and requires a QQ Music Cookie (or the cookie has expired). Import your own QQ Music Cookie in Settings (stored locally, sent only to u.y.qq.com) or paste a valid ekey.');
         }
       }
       audioOffset = detected.audioOffset;
