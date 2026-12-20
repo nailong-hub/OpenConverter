@@ -60,6 +60,17 @@ const activeJobs = new Map();
 let jobCounter = 0;
 // In-memory auto-detected QQ Music session (never persisted to plaintext config or logged).
 let memoryQqSession = null;
+// Shared in-flight promise so concurrent KGG jobs trigger only one local DB scan.
+let kggScanInFlight = null;
+
+function scanKggKeysOnce() {
+  if (!kggScanInFlight) {
+    kggScanInFlight = kggKeys.autoScanKeys(app.getPath('userData'))
+      .catch(() => ({ added: 0, total: 0 }))
+      .finally(() => { kggScanInFlight = null; });
+  }
+  return kggScanInFlight;
+}
 
 function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
@@ -163,7 +174,11 @@ async function decodeOptsFor(inputPath) {
   }
   const lower = inputPath.toLowerCase();
   if (lower.endsWith('.kgg') || lower.endsWith('.kgg.flac')) {
-    opts.keyPath = path.join(app.getPath('userData'), 'kgg.keys');
+    const keyPath = path.join(app.getPath('userData'), 'kgg.keys');
+    if (!fs.existsSync(keyPath)) {
+      await scanKggKeysOnce();
+    }
+    opts.keyPath = keyPath;
   }
   return opts;
 }
@@ -268,6 +283,14 @@ const HANDLERS = {
                 }
               }
               if (lastErr) throw lastErr;
+            } else if (!isLink && cFirst?.code === 'key_missing' && decodeOpts.keyPath) {
+              // Automatically re-scan local KGMusicV3.db once in case KuGou wrote a new key after launch.
+              const scanRes = await scanKggKeysOnce();
+              if (scanRes.added > 0) {
+                r = await pipeline.convertOne(convBase);
+              } else {
+                throw firstErr;
+              }
             } else {
               throw firstErr;
             }

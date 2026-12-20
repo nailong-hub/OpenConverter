@@ -21,6 +21,17 @@ const ekey = require('./ekey');
 const qmc2 = require('./qmc2');
 
 const PROBE_SIZE = 16;
+// Constant 15-byte marker observed right after the final FLAC CRC byte across
+// real KuGou KGG v5 and QQ Music musicex v1 .mflac files.
+const KGG_FLAC_TRAILER = Buffer.from('f000ff0f44444048463c360e55fff0', 'hex');
+
+function stripKnownFlacTrailer(audio, format) {
+  if (format === 'flac' && audio.length > KGG_FLAC_TRAILER.length
+    && audio.subarray(audio.length - KGG_FLAC_TRAILER.length).equals(KGG_FLAC_TRAILER)) {
+    return audio.subarray(0, audio.length - KGG_FLAC_TRAILER.length);
+  }
+  return audio;
+}
 
 function decrypt(input, keyProvider) {
   if (input.length < header.MAGIC.length || !input.subarray(0, header.MAGIC.length).equals(header.MAGIC)) {
@@ -55,7 +66,8 @@ function decrypt(input, keyProvider) {
   input.copy(audio, 0, hdr.headerLength, input.length);
   cipher.apply(audio, audio.length, 0n);
 
-  return { audio, format: sniffFormat(audio.subarray(0, Math.min(PROBE_SIZE, audioLen))) };
+  const format = sniffFormat(audio.subarray(0, Math.min(PROBE_SIZE, audioLen)));
+  return { audio: stripKnownFlacTrailer(audio, format), format };
 }
 
 function sniffFormat(probe) {
@@ -153,7 +165,7 @@ function decodeFile(inputPath, outputDir, opts) {
     const cipher = qmc2.makeCipher(v1Key);
     const audioLen = stat.size - hdr.headerLength;
     if (audioLen <= 0) throw new Error('KGG audio data is empty');
-    outFd = fs.openSync(tmpPath, 'w');
+    outFd = fs.openSync(tmpPath, 'w+');
     const CHUNK = 64 * 1024;
     const buf = Buffer.alloc(CHUNK);
     let offset = 0;
@@ -166,9 +178,16 @@ function decodeFile(inputPath, outputDir, opts) {
       fs.writeSync(outFd, buf, 0, n);
       offset += n;
     }
+    const format = sniffFormat(probe.subarray(0, Math.min(PROBE_SIZE, probe.length)));
+    if (format === 'flac' && offset > KGG_FLAC_TRAILER.length) {
+      const tail = Buffer.alloc(KGG_FLAC_TRAILER.length);
+      if (fs.readSync(outFd, tail, 0, tail.length, offset - tail.length) === tail.length
+        && tail.equals(KGG_FLAC_TRAILER)) {
+        fs.ftruncateSync(outFd, offset - tail.length);
+      }
+    }
     fs.closeSync(outFd);
     outFd = null;
-    const format = sniffFormat(probe.subarray(0, Math.min(PROBE_SIZE, probe.length)));
     const base = inputPath.replace(/\.[^./]+$/, '');
     const name = base.split(/[\\/]/).pop();
     const outPath = outputDir ? path.join(outputDir, `${name}.${format}`) : `${base}.${format}`;
@@ -190,6 +209,7 @@ module.exports = {
   memoryKeyProvider,
   decodeFile,
   PROBE_SIZE,
+  KGG_FLAC_TRAILER,
   // Re-exports for testability
   header,
   ekey,

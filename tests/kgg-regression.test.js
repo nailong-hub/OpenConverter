@@ -279,3 +279,31 @@ test('kgg regression: 55-file batch isolates missing-key and corrupt items', asy
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('kgg regression: strips constant 15-byte trailing FLAC marker in decrypt and decodeFile', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-kgg-trailer-'));
+  try {
+    const keyId = 'fedcba98765432100123456789abcdef';
+    const v1Key = crypto.randomBytes(256);
+    const wrapped = wrapV2Ekey(v1Key);
+    const flac = makeFakeFlac(70000); // spans multiple 64KB stream chunks
+    const withTrailer = Buffer.concat([flac, kgg.KGG_FLAC_TRAILER]);
+    const kggBytes = buildKggV5(keyId, v1Key, withTrailer);
+
+    // Buffer path
+    const memOut = kgg.decrypt(kggBytes, kgg.memoryKeyProvider(new Map([[keyId, wrapped]])));
+    assert.strictEqual(memOut.format, 'flac');
+    assert.ok(memOut.audio.equals(flac), 'decrypt must strip the 15-byte FLAC trailer');
+
+    // Streaming file path
+    const inPath = path.join(tmpDir, 'sample.kgg');
+    const keyPath = path.join(tmpDir, 'kgg.keys');
+    fs.writeFileSync(inPath, kggBytes);
+    fs.writeFileSync(keyPath, kgg.serializeKeyMap(new Map([[keyId, wrapped]])), 'utf8');
+    const fileOut = kgg.decodeFile(inPath, path.join(tmpDir, 'out'), { keyPath });
+    assert.strictEqual(fileOut.format, 'flac');
+    assert.ok(fs.readFileSync(fileOut.outputPath).equals(flac), 'decodeFile must strip the 15-byte FLAC trailer');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

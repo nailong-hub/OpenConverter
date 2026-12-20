@@ -41,7 +41,10 @@ function loadKeysMap(keysPath) {
 function saveKeysMap(keysPath, map) {
   const sorted = Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
   const text = sorted.map(([id, key]) => `${id}$${key}`).join('\n') + '\n';
-  fs.writeFileSync(keysPath, text, 'utf-8');
+  fs.mkdirSync(path.dirname(keysPath), { recursive: true });
+  const tmp = `${keysPath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, text, 'utf-8');
+  fs.renameSync(tmp, keysPath);
 }
 
 /**
