@@ -77,6 +77,40 @@ test('qmc musicex: preserves _L / variant filenames when fetching ekey', async (
   }
 });
 
+test('qmc musicex: caches resolved ekey locally so repeat decode stays offline', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-musicex-cache-'));
+  const origFetch = global.fetch;
+  let calls = 0;
+  try {
+    const plain = makeValidFlacPayload(512);
+    const ekeyRaw = Buffer.alloc(64, 0x44).toString('base64');
+    const encAudio = qmc.decryptV2Buffer(plain, ekeyRaw);
+    const inPath = path.join(tmpDir, 'F0000039MnYb0qxYhV.mflac');
+    fs.writeFileSync(inPath, Buffer.concat([encAudio, buildMusicexTail('0039MnYb0qxYhV', 'F0000039MnYb0qxYhV.mflac')]));
+    const cachePath = path.join(tmpDir, 'qmc-ekey-cache.json');
+
+    global.fetch = async () => {
+      calls++;
+      return { json: async () => ({ req_1: { data: { midurlinfo: [{ ekey: ekeyRaw }] } } }) };
+    };
+    const r1 = await qmc.decodeFile(inPath, path.join(tmpDir, 'out1'), {
+      qqCookie: 'qqmusic_uin=123456789; qqmusic_guid=99887766',
+      ekeyCachePath: cachePath,
+    });
+    assert.strictEqual(calls, 1);
+    assert.ok(fs.readFileSync(r1.outputPath).equals(plain));
+
+    // Offline repeat decode without cookie or network
+    global.fetch = async () => { throw new Error('must not call network when cached'); };
+    const r2 = await qmc.decodeFile(inPath, path.join(tmpDir, 'out2'), { ekeyCachePath: cachePath });
+    assert.strictEqual(calls, 1);
+    assert.ok(fs.readFileSync(r2.outputPath).equals(plain));
+  } finally {
+    global.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('qmc musicex: without cookie throws actionable message', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-musicex-nocookie-'));
   try {

@@ -9,7 +9,7 @@ function lyricUrl(musicId) {
   return `https://music.163.com/api/song/lyric?id=${encodeURIComponent(String(musicId).trim())}&lv=-1&kv=-1&tv=-1`;
 }
 
-function defaultFetchImpl(url, { headers, timeoutMs, signal }) {
+function defaultFetchImpl(url, { headers, timeoutMs = DEFAULT_TIMEOUT, signal } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const lib = u.protocol === 'http:' ? http : https;
@@ -45,4 +45,4 @@ async function getNeteaseLyricJson(musicId, opts = {}) {
   }
 }
 
-module.exports = { getNeteaseLyricJson, makeHttpFetch, lyricUrl };
+module.exports = { getNeteaseLyricJson, makeHttpFetch, lyricUrl, defaultFetchImpl };

@@ -7,6 +7,11 @@ const os = require('node:os');
 const path = require('node:path');
 const matcher = require('../src/main/lyric-matcher');
 const multi = require('../src/main/multi-source-meta');
+const neteaseHttp = require('../src/main/netease-lyric-http');
+
+test('netease-lyric-http exports defaultFetchImpl for multi-source and qq clients', () => {
+  assert.strictEqual(typeof neteaseHttp.defaultFetchImpl, 'function');
+});
 
 test('lyric-matcher: parses filenames, swaps artist/title, rejects unrequested variants', () => {
   assert.deepStrictEqual(matcher.parseFilenameQuery('周杰伦 - 稻香 (HQ).kgg.flac'), {

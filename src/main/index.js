@@ -139,7 +139,13 @@ async function decodeOptsFor(inputPath) {
   const opts = {};
 
   if (decoders.listRequiresEkey().includes(ext)) {
-    Object.assign(opts, { ekey: cfg.qmcEkey, qqCookie: cfg.qqCookie, qqGuid: cfg.qqGuid, qqUin: cfg.qqUin });
+    Object.assign(opts, {
+      ekey: cfg.qmcEkey,
+      qqCookie: cfg.qqCookie,
+      qqGuid: cfg.qqGuid,
+      qqUin: cfg.qqUin,
+      ekeyCachePath: path.join(app.getPath('userData'), 'qmc-ekey-cache.json'),
+    });
     if (!opts.qqCookie && process.platform === 'win32') {
       try {
         const authRes = await qqmusicAuth.extractCookie();

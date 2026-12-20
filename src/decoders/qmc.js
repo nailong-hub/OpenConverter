@@ -1,6 +1,36 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+function readCachedEkey(cachePath, cacheKey) {
+  if (!cachePath || !cacheKey) return null;
+  try {
+    if (!fs.existsSync(cachePath)) return null;
+    const obj = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    const val = obj && typeof obj === 'object' ? obj[cacheKey] : null;
+    return typeof val === 'string' && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedEkey(cachePath, cacheKey, ekey) {
+  if (!cachePath || !cacheKey || !ekey) return;
+  try {
+    let obj = {};
+    if (fs.existsSync(cachePath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+        if (parsed && typeof parsed === 'object') obj = parsed;
+      } catch { /* overwrite malformed cache */ }
+    }
+    obj[cacheKey] = String(ekey).trim();
+    fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+    const tmp = `${cachePath}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), 'utf8');
+    fs.renameSync(tmp, cachePath);
+  } catch { /* cache is best-effort */ }
+}
+
 async function fetchEkeyFromApi(songMid, fileMid, cookie, opts = {}) {
   if (!cookie) return null;
   let uin = opts.qqUin || '';
@@ -634,12 +664,19 @@ async function decodeV2File(inputPath, outputDir, opts = {}) {
   try {
     const detected = detectKeyFromFd(fd, stat.size);
     let ekey;
+    let musicexCacheKey = null;
+    let fetchedFromApi = false;
     let audioOffset = 0;
     let audioLen = stat.size;
     if (detected) {
       ekey = detected.ekey;
       if (detected.format === 'musicex') {
-        ekey = await fetchEkeyFromApi(detected.songMid, detected.fileMid, opts.qqCookie, { ...opts, rawFilename: detected.rawFilename });
+        musicexCacheKey = detected.fileMid || detected.songMid;
+        ekey = readCachedEkey(opts.ekeyCachePath, musicexCacheKey);
+        if (!ekey) {
+          ekey = await fetchEkeyFromApi(detected.songMid, detected.fileMid, opts.qqCookie, { ...opts, rawFilename: detected.rawFilename });
+          fetchedFromApi = true;
+        }
         if (!ekey) {
           throw new Error('QQ Music VIP Cookie required (or cookie expired). Please log into QQ Music with a VIP account, play a VIP song, and click Settings -> Scan QQ Music Memory.');
         }
@@ -670,6 +707,9 @@ async function decodeV2File(inputPath, outputDir, opts = {}) {
     const fmt = detectAudioFormat(probe);
     if (!fmt) {
       throw new Error(`QMCv2 decryption failed: decrypted data is not a recognized audio stream (expected ${outExtHint}). The ekey / QQ Music Cookie may be expired or mismatched.`);
+    }
+    if (fetchedFromApi && musicexCacheKey && opts.ekeyCachePath) {
+      writeCachedEkey(opts.ekeyCachePath, musicexCacheKey, ekey);
     }
     const base = inputPath.replace(/\.[^./]+$/, '');
     const name = base.split(/[\\/]/).pop();
