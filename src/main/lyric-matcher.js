@@ -127,6 +127,8 @@ function scoreCandidate(query, candidate) {
   }
 
   const durSim = durationScore(query.durationSec, candidate.durationSec);
+  // Hard duration gate: if both durations are known and differ by >20s, never attach mismatched lyrics/covers.
+  if (durSim === 0) return 0;
   let weightedSum = titleSim * 0.55;
   let weightTotal = 0.55;
   if (artistSim !== null) {

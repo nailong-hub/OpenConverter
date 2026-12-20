@@ -110,6 +110,8 @@ object TrackMatcher {
         }
 
         val durSim = durationScore(query.durationSec, candidate.durationSec)
+        // Hard duration gate: if both durations are known and differ by >20s, never attach mismatched lyrics/covers.
+        if (durSim == 0.0) return 0.0
         var weighted = titleSim * 0.55
         var totalW = 0.55
         if (artistSim != null) { weighted += artistSim * 0.25; totalW += 0.25 }

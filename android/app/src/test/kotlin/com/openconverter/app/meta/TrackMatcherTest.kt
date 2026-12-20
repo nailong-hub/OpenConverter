@@ -38,5 +38,14 @@ class TrackMatcherTest {
                 0.85,
             ),
         )
+        // Hard duration gate rejects bare title-only short clips (e.g. "song.qmc0" 2s vs 259s).
+        assertEquals(
+            0.0,
+            TrackMatcher.score(
+                TrackQuery(title = "song", artist = "", durationSec = 2.0),
+                TrackCandidate("25781302", "Song", "BIGBANG", 259.693),
+            ),
+            0.0001,
+        )
     }
 }

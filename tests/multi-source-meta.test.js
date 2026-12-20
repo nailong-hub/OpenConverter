@@ -47,6 +47,22 @@ test('lyric-matcher: parses filenames, swaps artist/title, rejects unrequested v
     matcher.pickBestCandidate(query, [{ id: '4', title: '稻香', artist: '周杰伦', durationSec: 120 }], 0.85),
     null,
   );
+  // Hard duration gate rejects bare title-only short clip even at default threshold (e.g. "song.qmc0" 2s vs 259s).
+  assert.strictEqual(
+    matcher.scoreCandidate(
+      { title: 'song', artist: '', durationSec: 2 },
+      { id: '25781302', title: 'Song', artist: 'BIGBANG', durationSec: 259.693 },
+    ),
+    0,
+  );
+  assert.strictEqual(
+    matcher.pickBestCandidate(
+      { title: 'song', artist: '', durationSec: 2 },
+      [{ id: '25781302', title: 'Song', artist: 'BIGBANG', durationSec: 259.693 }],
+      0.72,
+    ),
+    null,
+  );
 });
 
 test('multi-source-meta: falls back NetEase -> KuGou (song_search_v2+hash) -> QQ (smartbox+detail)', async () => {
