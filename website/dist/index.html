@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenConverter — 本地无损音频转换工具</title>
+  <meta name="description" content="OpenConverter v0.4.0（Rust 核心 + Tauri 2 Windows x64 预览版）。本地解密网易云 .ncm、QQ 音乐 .mflac / musicex 与酷狗 .kgg v5 为 FLAC，保留标签、封面与歌词。">
+  <meta name="theme-color" content="#121212">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="OpenConverter v0.4.0 — 本地无损音频转换工具">
+  <meta property="og:description" content="Rust 核心 + Tauri 2 桌面端，已验证网易云 .ncm、QQ 音乐 .mflac / musicex 与酷狗 .kgg v5 三平台 11/11 真实样本转 FLAC，包体约 63 MB。">
+  <meta property="og:url" content="https://openconverter.cv/">
+  <meta property="og:image" content="https://openconverter.cv/assets/desktop-convert.png">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="OpenConverter">
+        <img src="./assets/icon.svg" alt="" width="28" height="28">
+        <span class="brand-name">OpenConverter</span>
+      </a>
+
+      <nav class="nav" aria-label="主导航">
+        <a href="#platforms" data-i18n="nav.platforms">支持平台</a>
+        <a href="#how-it-works" data-i18n="nav.how">工作原理</a>
+        <a href="#download" data-i18n="nav.download">下载</a>
+        <a href="#faq" data-i18n="nav.faq">常见问题</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="lang-toggle" id="langToggle" type="button" aria-label="Switch language">
+          <span data-lang-opt="zh" class="active">中文</span>
+          <span class="sep">/</span>
+          <span data-lang-opt="en">EN</span>
+        </button>
+        <a class="icon-link" href="https://github.com/nailong-hub/OpenConverter" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.49 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.69.83.58A12 12 0 0 0 12 .5Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="badge">
+            <span class="dot" aria-hidden="true"></span>
+            <span data-i18n="hero.badge">v0.4.0 · Windows x64 预览版</span>
+          </div>
+          <h1 data-i18n="hero.title">把你已获取的加密音频，在本地无损还原为 FLAC。</h1>
+          <p class="hero-sub" data-i18n="hero.sub">
+            基于 Rust 核心（<code>openconverter-core</code>）与 Tauri 2 桌面外壳重构。当前保障网易云 <code>.ncm</code>、QQ 音乐 <code>.mflac</code> / <code>musicex</code> 与酷狗 <code>.kgg</code> v5 三个已验证平台，输出保留元数据、封面与歌词；安装包约 63 MB。
+          </p>
+
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+              </svg>
+              <span data-i18n="hero.ctaSetup">下载安装包 (60.25 MiB)</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe" rel="noopener noreferrer">
+              <span data-i18n="hero.ctaPortable">Portable 单文件 (60.21 MiB)</span>
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer" data-i18n="hero.ctaNotes">Release 说明</a>
+          </div>
+
+          <dl class="metrics">
+            <div>
+              <dt>11 / 11</dt>
+              <dd data-i18n="metrics.samples">真实样本回归通过</dd>
+            </div>
+            <div>
+              <dt>~63 MB</dt>
+              <dd data-i18n="metrics.size">较 v0.3.12 缩减约 54%</dd>
+            </div>
+            <div>
+              <dt>3</dt>
+              <dd data-i18n="metrics.platforms">已验证保障平台</dd>
+            </div>
+            <div>
+              <dt>0</dt>
+              <dd data-i18n="metrics.upload">上传音频或凭据</dd>
+            </div>
+          </dl>
+        </div>
+
+        <figure class="hero-visual">
+          <div class="window-frame">
+            <img
+              id="appPreviewImg"
+              src="./assets/desktop-convert.png"
+              data-src-zh="./assets/desktop-convert.png"
+              data-src-en="./assets/desktop-convert-en.png"
+              alt="OpenConverter desktop conversion interface"
+              width="1100"
+              height="720"
+            >
+          </div>
+          <figcaption data-i18n="hero.caption">
+            界面参考：v0.3.9 Linux 桌面端截图（Tauri v0.4.0 1:1 复用同一渲染层；Windows v0.4.0 GUI 尚未完成实机截图验收）。
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Only 3 Verified Platforms -->
+    <section id="platforms" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="platforms.eyebrow">已验证支持范围</span>
+          <h2 data-i18n="platforms.title">仅列实测通过的 3 个平台</h2>
+          <p data-i18n="platforms.desc">
+            以下格式均已通过 <code>openconverter-core</code>（<code>038d477</code>）真实样本回归：11/11 <code>pcmEqual</code>、<code>STREAMINFO_MD5</code> 匹配、<code>ffmpeg</code> 全曲解码 <code>stderr=0</code>，输出为含标签、封面与歌词的 FLAC。
+          </p>
+        </div>
+
+        <div class="card-grid card-grid-3">
+          <article class="card platform-card">
+            <div class="card-top">
+              <span class="ext-pill">.ncm</span>
+              <span class="verify-tag" data-i18n="platforms.ncmCount">1 / 1 实测</span>
+            </div>
+            <h3 data-i18n="platforms.ncmTitle">网易云音乐</h3>
+            <p data-i18n="platforms.ncmDesc">
+              解析内嵌 AES/RC4 密钥、元数据与封面图片，还原无损 FLAC，并支持匹配本地/在线歌词与内嵌标签。
+            </p>
+            <ul class="check-list">
+              <li data-i18n="platforms.ncmLi1">离线解码，无需账号登录</li>
+              <li data-i18n="platforms.ncmLi2">保留内嵌封面与标题/艺人/专辑标签</li>
+              <li data-i18n="platforms.ncmLi3">同步生成外挂 .lrc 并写入内嵌歌词</li>
+            </ul>
+          </article>
+
+          <article class="card platform-card">
+            <div class="card-top">
+              <span class="ext-pill">.mflac / musicex</span>
+              <span class="verify-tag" data-i18n="platforms.qqCount">7 / 7 实测</span>
+            </div>
+            <h3 data-i18n="platforms.qqTitle">QQ 音乐</h3>
+            <p data-i18n="platforms.qqDesc">
+              支持 <code>musicex</code> v1 及内嵌 QMCv2 密钥。在本机 QQ 音乐运行且已登录时自动检测会话取回单曲 ekey，修复 <code>0x7fff</code> 回绕并恢复尾部 FLAC CRC-16 末字节。
+            </p>
+            <ul class="check-list">
+              <li data-i18n="platforms.qqLi1">自动检测本机会话，仅直连平台接口</li>
+              <li data-i18n="platforms.qqLi2">7 首输出字节数与 Electron 版完全一致</li>
+              <li data-i18n="platforms.qqLi3">补全封面、元信息与内嵌/外挂歌词</li>
+            </ul>
+          </article>
+
+          <article class="card platform-card">
+            <div class="card-top">
+              <span class="ext-pill">.kgg v5</span>
+              <span class="verify-tag" data-i18n="platforms.kgCount">3 / 3 实测</span>
+            </div>
+            <h3 data-i18n="platforms.kgTitle">酷狗音乐</h3>
+            <p data-i18n="platforms.kgDesc">
+              自动扫描本机 <code>KGMusicV3.db</code> 读取密钥并执行 TEA 解包与 QMC2（Map / RC4）解密，自动剥离 15 字节尾部标记使 FLAC 全曲无报错解码。
+            </p>
+            <ul class="check-list">
+              <li data-i18n="platforms.kgLi1">缺密钥时支持按需重扫本地数据库</li>
+              <li data-i18n="platforms.kgLi2">3 首输出字节数与 Electron 版完全一致</li>
+              <li data-i18n="platforms.kgLi3">检测 v7 格式时给出 Issue #6 明确提示</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="scope-note" data-i18n="platforms.note">
+          范围说明：<code>.kwm</code>、<code>.kgm</code>、<code>.uc</code> 以及链接解析 / <code>yt-dlp</code> 在 Tauri v0.4.0 中暂未迁移，仅返回未迁移提示，不在本版保障范围内。
+        </p>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how-it-works" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="how.eyebrow">转换流程</span>
+          <h2 data-i18n="how.title">工作原理</h2>
+          <p data-i18n="how.desc">
+            音频解密与容器封装全部在你的电脑上完成，随包附带 <code>ffmpeg.exe</code>、<code>ffprobe.exe</code> 与 <code>WebView2Loader.dll</code>，不依赖系统环境变量。
+          </p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step">
+            <span class="step-num">01</span>
+            <h3 data-i18n="how.s1Title">本机识别与密钥定位</h3>
+            <p data-i18n="how.s1Desc">
+              按文件头/尾结构识别格式：<code>.ncm</code> 直接读取内嵌密钥；<code>.kgg</code> v5 自动扫描本机 <code>KGMusicV3.db</code>；<code>musicex</code> 优先读取本地缓存或检测本机已登录的 QQ 音乐会话直连官方接口取回单曲 ekey。
+            </p>
+          </div>
+
+          <div class="step">
+            <span class="step-num">02</span>
+            <h3 data-i18n="how.s2Title">Rust 核心流式解密与校验</h3>
+            <p data-i18n="how.s2Desc">
+              <code>openconverter-core</code> 在本地执行 AES/RC4/TEA/QMC2 解密，正确处理 <code>0x7fff</code> 偏移回绕与 15 字节固定尾部标记，保证输出音频流完整并通过 <code>ffmpeg</code> 全曲校验。
+            </p>
+          </div>
+
+          <div class="step">
+            <span class="step-num">03</span>
+            <h3 data-i18n="how.s3Title">无损封装标签、封面与歌词</h3>
+            <p data-i18n="how.s3Desc">
+              通过随包 <code>ffprobe</code> 保留原始标签并与内嵌/在线元数据合并（避免覆盖原有标签），按需写入封面图与内嵌歌词，并同时输出同名 <code>.lrc</code> 文件。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download v0.4.0 -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="dl.eyebrow">下载 v0.4.0</span>
+          <h2 data-i18n="dl.title">Windows x64（Tauri + Rust 核心预览版）</h2>
+          <p data-i18n="dl.desc">
+            以下链接直连 GitHub Release <code>v0.4.0</code> 官方资产，均已通过字节数与 SHA-256 实下核对。
+          </p>
+        </div>
+
+        <div class="card-grid card-grid-2">
+          <article class="card dl-card dl-card-featured">
+            <div class="card-top">
+              <span class="dl-kind" data-i18n="dl.setupKind">NSIS 安装包（currentUser）</span>
+              <span class="mono dim-badge">63,175,643 B · 60.25 MiB</span>
+            </div>
+            <h3 class="mono filename">openconverter-v0.4.0-tauri-windows-x64-setup.exe</h3>
+            <p data-i18n="dl.setupDesc">
+              标准用户级安装程序，已通过 <code>7z x</code> 核实内含 <code>openconverter.exe</code>、<code>WebView2Loader.dll</code>、<code>ffmpeg.exe</code> 与 <code>ffprobe.exe</code>。
+            </p>
+            <div class="hash-row">
+              <span class="hash-label">SHA-256</span>
+              <code class="hash-val">6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb</code>
+              <button class="copy-btn" type="button" data-copy="6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb" data-i18n="dl.copy">复制</button>
+            </div>
+            <div class="dl-actions">
+              <a class="btn btn-primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe" rel="noopener noreferrer" data-i18n="dl.btnSetup">下载安装包</a>
+            </div>
+          </article>
+
+          <article class="card dl-card">
+            <div class="card-top">
+              <span class="dl-kind" data-i18n="dl.portableKind">Portable 单文件</span>
+              <span class="mono dim-badge">63,136,729 B · 60.21 MiB</span>
+            </div>
+            <h3 class="mono filename">openconverter-v0.4.0-tauri-windows-x64-portable.exe</h3>
+            <p data-i18n="dl.portableDesc">
+              免安装单文件，启动时静默解压到 <code>%LOCALAPPDATA%\OpenConverter-Portable\v0.4.0</code> 后运行；4 个运行文件与 <code>tauri-win-unpacked</code> 哈希一致。
+            </p>
+            <div class="hash-row">
+              <span class="hash-label">SHA-256</span>
+              <code class="hash-val">19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2</code>
+              <button class="copy-btn" type="button" data-copy="19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2" data-i18n="dl.copy">复制</button>
+            </div>
+            <div class="dl-actions">
+              <a class="btn btn-secondary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe" rel="noopener noreferrer" data-i18n="dl.btnPortable">下载 Portable 版</a>
+            </div>
+          </article>
+        </div>
+
+        <div class="checksum-bar">
+          <div>
+            <strong data-i18n="dl.sumsTitle">校验文件：</strong>
+            <a class="text-link mono" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a>
+            <span class="mono muted">(233 B · sha256: eebceafec009...5b3a9)</span>
+          </div>
+          <div class="verify-cmd">
+            <code>Get-FileHash .\openconverter-v0.4.0-tauri-windows-x64-setup.exe -Algorithm SHA256</code>
+            <button class="copy-btn" type="button" data-copy="Get-FileHash .\openconverter-v0.4.0-tauri-windows-x64-setup.exe -Algorithm SHA256" data-i18n="dl.copy">复制</button>
+          </div>
+        </div>
+
+        <div class="status-callout" role="note">
+          <strong data-i18n="dl.caveatTitle">发布前验证边界（如实披露）</strong>
+          <p data-i18n="dl.caveatBody">
+            Windows 程序当前未代码签名；GUI 窗口拖拽、文件选择器、<code>oc_invoke</code> IPC、WebView2 实际渲染、<code>setup.exe</code> 安装/卸载及 <code>portable.exe</code> 自解压启动均尚未实测。本版仅提供 Windows x64（<code>gnullvm</code>）产物，不包含 Android APK、macOS 或 Linux 包。三平台转换结论基于 <code>openconverter-core</code> CLI 与随包 <code>ffmpeg/ffprobe</code> 实测。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section section-alt">
+      <div class="container faq-wrap">
+        <div class="section-head">
+          <span class="eyebrow">FAQ</span>
+          <h2 data-i18n="faq.title">常见问题</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="faq.q1">Windows 弹出 SmartScreen「未知发布者」警告怎么办？</summary>
+            <p data-i18n="faq.a1">
+              <code>v0.4.0</code> 的 Windows 可执行文件尚未进行代码签名，因此 Windows Defender SmartScreen 会提示未知发布者。下载后请先对比上方 <code>SHA-256</code> 或 <code>SHA256SUMS.txt</code>，确认来自 <code>github.com/nailong-hub/OpenConverter</code> 的官方 Release 后再决定是否继续运行。
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq.q2">会不会上传我的音频、Cookie 或密钥？</summary>
+            <p data-i18n="faq.a2">
+              不会。音频解密与转码全部在本机完成，OpenConverter 不设自建转换服务器，也不收集或上传任何音频与账号凭据。仅在自动补全歌词/封面，或为 <code>musicex</code> 曲目直连对应音乐平台获取单曲 ekey 时才会发起对应网络请求；本机登录态与密钥仅在本机内存或安全存储中使用。
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq.q3">为什么这个版本没有附带 Android APK？</summary>
+            <p data-i18n="faq.a3">
+              仓库中已接入面向 <code>.ncm</code>、<code>.mflac</code> / <code>musicex</code> 和 <code>.kgg</code> v5 的 Rust UniFFI 绑定（<code>crates/openconverter-uniffi</code>）与可选 Kotlin 适配器，但因当前构建机缺乏 JDK 与 Android NDK，尚未编译 <code>.so</code> 动态库与 APK，也未完成真机验证，因此 <code>v0.4.0</code> Release 不附带 Android APK。
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq.q4">其他加密格式（如 .kwm / .kgm / .uc）和链接解析可用吗？</summary>
+            <p data-i18n="faq.a4">
+              在 Tauri <code>v0.4.0</code> 中暂不保证。<code>.kwm</code>、<code>.kgm</code>、<code>.uc</code> 与 <code>links:resolve</code> / <code>yt-dlp</code> 尚未迁入 Rust 核心，界面仅保留提示并明确说明未迁移。当前版本仅承诺网易云 <code>.ncm</code>、QQ 音乐 <code>.mflac</code> / <code>musicex</code> 与酷狗 <code>.kgg</code> v5 的转换验证。
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/icon.svg" alt="" width="22" height="22">
+        <span>OpenConverter</span>
+        <span class="muted">· Apache-2.0</span>
+      </div>
+      <p class="footer-note" data-i18n="footer.compliance">
+        仅限处理用户有权访问的音频内容，不绕过付费、会员、地区或 DRM 限制。
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com/nailong-hub/OpenConverter" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">Release v0.4.0</a>
+        <a href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
