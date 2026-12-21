@@ -3,362 +3,141 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpenConverter — 本地无损音频转换</title>
-  <meta name="description" content="把已下载的 .ncm、.mflac、.kgg 在本地还原为无损 FLAC，保留标签、封面与歌词。">
+  <title>OpenConverter — 本地无损音乐转换</title>
+  <meta name="description" content="在 Windows 上将 .ncm、.mflac 和 .kgg 批量转为 FLAC，保留曲目信息、封面和歌词。">
   <meta name="theme-color" content="#0d0e0e">
-  <meta property="og:title" content="OpenConverter — 本地无损音频转换">
-  <meta property="og:description" content="离线解码或本机会话直连，保留标签、封面与歌词。">
+  <meta property="og:title" content="OpenConverter — 本地无损音乐转换">
+  <meta property="og:description" content="把你的音乐留在本机。Windows x64 版，支持网易云音乐、QQ 音乐与酷狗音乐。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://openconverter.cv/">
-  <meta property="og:image" content="https://openconverter.cv/assets/desktop-v040-win.png">
-  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
-  <link rel="preload" href="./assets/fonts/inter-latin-vf.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="./assets/fonts/noto-sans-sc-subset.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=4">
+  <meta property="og:image" content="https://openconverter.cv/assets/undertow.webp">
+  <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
+  <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/inter-latin-vf.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/noto-sc-press.woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css?v=press-1">
+  <script src="./app.js?v=press-1" defer></script>
 </head>
-<body>
-  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
-
+<body id="top">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 2h9.3v9.3H2zm10.7 0H22v9.3h-9.3zM2 12.7h9.3V22H2zm10.7 0H22V22h-9.3z"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.9c0-1.2.9-1.74 1.95-1.1l12 7.14q1.7 1.06 0 2.12l-12 7.14c-1.05.64-1.95.1-1.95-1.1z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4h4v16H6zm8 0h4v16h-4z"/></symbol>
+    <symbol id="skip" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 5q0-1.4 1.25-.6l11 6.8q1.3.8 0 1.6l-11 6.8Q4 20.4 4 19zm14-.6h2.5v15.2H18z"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.61c.58.11.79-.25.79-.56v-2c-3.23.7-3.91-1.55-3.91-1.55C4.7 17.86 3.94 17.5 3.94 17.5c-1.05-.73.08-.71.08-.71 1.16.08 1.77 1.2 1.77 1.2 1.03 1.78 2.72 1.26 3.38.96.11-.75.41-1.26.74-1.56-2.58-.29-5.29-1.29-5.29-5.74 0-1.26.46-2.3 1.2-3.11-.12-.29-.52-1.47.12-3.07 0 0 .98-.31 3.19 1.19a11.23 11.23 0 0 1 5.81 0c2.22-1.5 3.19-1.19 3.19-1.19.64 1.6.24 2.78.12 3.07.75.81 1.2 1.85 1.2 3.11 0 4.46-2.72 5.45-5.3 5.74.41.36.78 1.06.78 2.14v3.22c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+  </svg>
+  <div id="scrollProgress" aria-hidden="true"></div>
   <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="#top" aria-label="OpenConverter">
-        <img src="./assets/icon.svg" alt="" width="20" height="20">
-        <span>OpenConverter</span>
-      </a>
-      <nav class="nav" aria-label="Navigation">
-        <a href="#platforms" data-i18n="nav.platforms">平台</a>
-        <a href="#demo" data-i18n="nav.demo">演示</a>
-        <a href="#how-it-works" data-i18n="nav.how">流程</a>
-        <a href="#download" data-i18n="nav.download">下载</a>
-        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+    <div class="wrap header-inner">
+      <a href="#top" class="brand"><img src="./assets/mark.svg" width="34" height="34" alt="">OpenConverter</a>
+      <nav id="nav" aria-label="站内导航" data-label="Navigation">
+        <a href="#platforms" data-en="Formats">支持格式</a><a href="#demo" data-en="Try it">转换演示</a><a href="#how-it-works" data-en="Desktop">桌面应用</a><a href="#download" data-en="Download">下载</a><a href="#faq" data-en="FAQ">常见问题</a>
       </nav>
-      <div class="header-actions">
-        <button class="lang-toggle" id="langToggle" type="button" aria-label="切换语言">
-          <span data-lang-opt="zh" class="active">中文</span>
-          <span class="sep">/</span>
-          <span data-lang-opt="en">EN</span>
-        </button>
-        <a class="icon-link" href="https://github.com/nailong-hub/OpenConverter" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-            <path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.49 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.69.83.58A12 12 0 0 0 12 .5Z"/>
-          </svg>
-        </a>
+      <div class="tools">
+        <button id="langToggle" type="button" aria-label="Switch to English"><svg><use href="#globe"/></svg><span>EN</span></button>
+        <a href="https://github.com/nailong-hub/OpenConverter" aria-label="GitHub" target="_blank" rel="noopener noreferrer"><svg><use href="#github"/></svg><span>GitHub</span><svg class="external"><use href="#arrow"/></svg></a>
+        <button id="menu" type="button" aria-controls="nav" aria-expanded="false" aria-label="菜单" data-label="Menu"><i></i><i></i></button>
       </div>
     </div>
   </header>
-
-  <main id="top" class="i18n-scope">
-    <!-- Hero -->
-    <section class="hero">
-      <div class="container hero-inner">
-        <p class="eyebrow fade-in" data-i18n="hero.badge">
-          <span class="dot" aria-hidden="true"></span>
-          <span class="mono">v0.4.0</span> · Windows x64
-        </p>
-
-        <h1 class="hero-title fade-in d1">
-          <span data-i18n="hero.lead">把</span>
-          <button type="button" class="rotator-inline mono" id="formatRotator" aria-label="点击切换格式">.ncm</button>
-          <span data-i18n="hero.tail">还原为无损 <span class="accent">FLAC</span></span>
-        </h1>
-
-        <p class="hero-sub fade-in d2" data-i18n="hero.sub">
-          离线或本机会话直连，保留标签、封面与歌词。
-        </p>
-
-        <div class="hero-cta fade-in d3">
-          <a class="btn btn-primary magnetic" id="primaryCta" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe" rel="noopener noreferrer" data-i18n="hero.ctaSetup">
-            下载安装版
-          </a>
-          <a class="btn btn-outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe" rel="noopener noreferrer" data-i18n="hero.ctaPortable">
-            Portable 单文件
-          </a>
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap stage">
+        <div class="intro">
+          <div class="kicker"><span class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sr" data-en="NCM, MFLAC and KGG to FLAC">NCM、MFLAC 和 KGG 转为 FLAC</span><button type="button" class="mono" id="formatRotator" aria-label="切换输入格式" data-label="Change input format">.ncm</button><svg aria-hidden="true" viewBox="0 0 38 16"><path d="M1 8h35m-6-6 6 6-6 6"/></svg><span class="mono">FLAC</span></div>
+          <h1 id="headline"><span data-en="Local audio,">本地音乐</span><span><span data-en="lossless">无损转换</span><i aria-hidden="true"></i></span></h1>
+          <p class="lede" data-en="Convert your downloads in batches. Keep the artwork, lyrics and tags, without uploading your music.">批量转换下载的歌曲，保留封面、歌词和标签。<br>音频始终留在你的电脑上。</p>
+          <div class="actions">
+            <a id="primaryCta" class="btn primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe"><svg><use href="#win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
+            <a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe"><span data-en="Portable">便携版</span><svg><use href="#download-icon"/></svg></a>
+          </div>
+          <div class="release"><a class="mono" href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0">v0.4.0</a><i></i>Windows x64<i></i><button id="showApp" data-en="View app" type="button">查看界面</button><svg aria-hidden="true"><use href="#expand"/></svg></div>
         </div>
-
-        <figure class="hero-shot fade-in d4">
-          <div class="shot-glow" aria-hidden="true"></div>
-          <div class="beam-frame">
-            <div class="beam-inner">
-              <img
-                src="./assets/desktop-v040-win.png?v=4"
-                alt="OpenConverter v0.4.0 Windows Tauri screenshot"
-                width="1100"
-                height="720"
-              >
-              <div class="shot-fade" aria-hidden="true"></div>
+        <div class="deck" id="deck" role="group" aria-label="试听原创片段" data-label="Preview original tracks">
+          <button type="button" class="turntable" id="platter" aria-label="播放 Undertow" aria-pressed="false">
+            <span class="record"><img src="./assets/grooves.webp" width="1120" height="1120" alt="" fetchpriority="high"><span class="label"><span>OC  •  STEREO</span><b id="side">01</b><i></i><span>33 ⅓ RPM</span></span></span>
+            <span class="sleeve"><img id="jacket" src="./assets/undertow.webp" width="900" height="900" alt="Undertow" fetchpriority="high"></span>
+          </button>
+          <div class="transport">
+            <div class="controls">
+              <button id="prev" aria-label="上一首" data-label="Previous track"><svg><use href="#skip"/></svg></button>
+              <button id="playTrack" aria-label="播放 Undertow" aria-pressed="false"><svg><use href="#play"/></svg></button>
+              <button id="next" aria-label="下一首" data-label="Next track"><svg><use href="#skip"/></svg></button>
             </div>
+            <div class="scrubber"><canvas id="trackWave" aria-hidden="true"></canvas><input type="range" id="seek" min="0" max="24" value="0" step="0.05" aria-label="试听进度" data-label="Preview position"></div>
+            <time id="playTime">0:24</time>
           </div>
-          <figcaption data-i18n="hero.caption">
-            Tauri v0.4.0 · Windows x64 实拍
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Key Numbers -->
-    <section class="stats-band" aria-label="Key metrics">
-      <div class="container">
-        <dl class="stats-grid">
-          <div class="stat" data-reveal>
-            <dt class="mono accent"><span class="count-num" data-target="11">11</span> / 11</dt>
-            <dd data-i18n="stats.samples">三平台样本实测</dd>
-          </div>
-          <div class="stat" data-reveal>
-            <dt class="mono"><span class="count-num" data-target="63">63</span> MB</dt>
-            <dd data-i18n="stats.size">Windows 安装包</dd>
-          </div>
-          <div class="stat" data-reveal>
-            <dt class="mono"><span class="count-num" data-target="0">0</span></dt>
-            <dd data-i18n="stats.upload">音频上传</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- 01 Platforms -->
-    <section class="section" id="platforms">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <p class="section-eyebrow mono" data-i18n="platforms.eyebrow">01 · 支持平台</p>
-          <h2 data-i18n="platforms.title">三个实测平台</h2>
-          <p class="section-desc" data-i18n="platforms.desc">输出带标签、封面与歌词的 FLAC。</p>
-        </div>
-
-        <div class="ledger">
-          <article class="ledger-row spotlight" data-reveal>
-            <div class="ledger-meta">
-              <h3 data-i18n="platforms.ncmTitle">网易云音乐</h3>
-              <span class="fmt-chip mono">.ncm</span>
-            </div>
-            <p class="ledger-body" data-i18n="platforms.ncmDesc">离线解析内嵌密钥，无需登录。</p>
-            <span class="ledger-count mono">1 / 1</span>
-          </article>
-
-          <article class="ledger-row spotlight" data-reveal>
-            <div class="ledger-meta">
-              <h3 data-i18n="platforms.qqTitle">QQ 音乐</h3>
-              <span class="fmt-chip mono">.mflac / musicex</span>
-            </div>
-            <p class="ledger-body" data-i18n="platforms.qqDesc">识别本机登录态，直连取单曲 key。</p>
-            <span class="ledger-count mono">7 / 7</span>
-          </article>
-
-          <article class="ledger-row spotlight" data-reveal>
-            <div class="ledger-meta">
-              <h3 data-i18n="platforms.kgTitle">酷狗音乐</h3>
-              <span class="fmt-chip mono">.kgg v5</span>
-            </div>
-            <p class="ledger-body" data-i18n="platforms.kgDesc">自动扫描本机 KGMusicV3.db。</p>
-            <span class="ledger-count mono">3 / 3</span>
-          </article>
-        </div>
-
-        <p class="footnote" data-reveal data-i18n="platforms.note">
-          其他格式（<span class="mono">.kwm</span>、<span class="mono">.kgm</span>、<span class="mono">.uc</span>）与 <span class="mono">yt-dlp</span> 暂未迁入 <span class="mono">v0.4.0</span>。
-        </p>
-      </div>
-    </section>
-
-    <!-- 02 Interactive Demo -->
-    <section class="section" id="demo">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <p class="section-eyebrow mono" data-i18n="demo.eyebrow">02 · 交互演示</p>
-          <h2 data-i18n="demo.title">转换与波形预览</h2>
-          <p class="section-desc" data-i18n="demo.desc">纯前端模拟，不读取或上传任何文件。</p>
-        </div>
-
-        <div class="demo-card" id="demoDrop" data-reveal>
-          <div class="demo-top">
-            <div>
-              <span class="demo-badge mono" data-i18n="demo.badge">SIMULATION</span>
-              <p class="demo-prompt" id="demoPrompt" data-i18n="demo.prompt">拖入文件或点选示例</p>
-            </div>
-            <div class="odometer mono" id="demoOdometer" aria-live="polite" aria-label="0%">
-              <span class="odo-digit"><span class="odo-strip">0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></span>
-              <span class="odo-digit"><span class="odo-strip">0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></span>
-              <span class="odo-digit"><span class="odo-strip">0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></span>
-              <span class="odo-unit">%</span>
-            </div>
-          </div>
-
-          <div class="sample-chips" role="group" aria-label="Sample formats">
-            <button type="button" class="chip mono" data-sample="demo-01.ncm" data-platform="ncm">demo-01.ncm</button>
-            <button type="button" class="chip mono" data-sample="demo-02.mflac" data-platform="mflac">demo-02.mflac</button>
-            <button type="button" class="chip mono" data-sample="demo-03.kgg" data-platform="kgg">demo-03.kgg</button>
-          </div>
-
-          <div class="demo-progress-track" aria-hidden="true">
-            <div class="demo-progress-bar" id="demoBar"></div>
-          </div>
-
-          <div class="demo-status-row">
-            <div class="demo-status">
-              <svg class="demo-check" id="demoCheck" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span id="demoStageText" data-i18n="demo.idle">等待选择示例…</span>
-            </div>
-            <button type="button" class="wave-btn" id="wavePlayBtn" aria-pressed="false">
-              <span class="wave-btn-icon" aria-hidden="true">▶</span>
-              <span id="waveBtnLabel" data-i18n="demo.play">播放波形</span>
-            </button>
-          </div>
-
-          <div class="wave-wrap" id="waveWrap">
-            <canvas id="waveCanvas" width="960" height="96" aria-label="Waveform visualization"></canvas>
-            <p class="wave-hint" data-i18n="demo.waveHint">划过波形高亮 · 静默演示</p>
-          </div>
+          <audio id="audio" preload="none" src="./assets/undertow.mp3"></audio>
         </div>
       </div>
-    </section>
-
-    <!-- 03 Pipeline -->
-    <section class="section" id="how-it-works">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <p class="section-eyebrow mono" data-i18n="how.eyebrow">03 · 工作原理</p>
-          <h2 data-i18n="how.title">全程本机完成</h2>
-          <p class="section-desc" data-i18n="how.desc">随包附带 ffmpeg，零外部依赖。</p>
-        </div>
-
-        <ol class="steps" id="pipelineSteps">
-          <li class="step-item" data-step="1">
-            <span class="step-num mono">01</span>
-            <h3 data-i18n="how.s1Title">识别与取钥</h3>
-            <p data-i18n="how.s1Desc">离线解析密钥，或经本机会话 / 密钥库定位。</p>
-          </li>
-          <li class="step-item" data-step="2">
-            <span class="step-num mono">02</span>
-            <h3 data-i18n="how.s2Title">解密与校验</h3>
-            <p data-i18n="how.s2Desc">核心解密后经 ffmpeg 全曲校验。</p>
-          </li>
-          <li class="step-item" data-step="3">
-            <span class="step-num mono">03</span>
-            <h3 data-i18n="how.s3Title">封装元数据</h3>
-            <p data-i18n="how.s3Desc">保留标签、封面与同名 .lrc 歌词。</p>
-          </li>
-        </ol>
+      <div class="wrap facts">
+        <dl><div><dt><b data-count="11">11</b><span> / 11</span></dt><dd data-en="Samples verified">样本通过验证</dd></div><div><dt><b data-count="63">63</b> <span>MB</span></dt><dd data-en="Installer size">安装包大小</dd></div><div><dt>0</dt><dd data-en="Audio uploads">音频上传</dd></div></dl>
+        <a class="text-link" href="#demo"><span data-en="Try the demo">体验转换</span><svg><use href="#arrow"/></svg></a>
       </div>
     </section>
-
-    <!-- 04 Download -->
-    <section class="section" id="download">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <p class="section-eyebrow mono" data-i18n="dl.eyebrow">04 · 下载</p>
-          <h2 data-i18n="dl.title">Windows x64 预览版</h2>
-          <p class="section-desc" data-i18n="dl.desc">GitHub Release <span class="mono">v0.4.0</span> 官方直链。</p>
-        </div>
-
-        <div class="dl-ledger">
-          <div class="dl-row" data-reveal>
-            <div class="dl-main">
-              <div class="dl-head">
-                <strong data-i18n="dl.setupKind">NSIS 安装包</strong>
-                <span class="mono muted dl-size">60.25 MiB</span>
-              </div>
-              <div class="dl-file mono">openconverter-v0.4.0-tauri-windows-x64-setup.exe</div>
-              <details class="hash-fold">
-                <summary data-i18n="dl.toggleHash">SHA-256</summary>
-                <div class="dl-hash-row">
-                  <code class="mono">6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb</code>
-                  <button class="copy-btn" type="button" data-copy="6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb" data-i18n="dl.copy">复制</button>
-                </div>
-              </details>
-            </div>
-            <a class="btn btn-primary btn-sm" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe" rel="noopener noreferrer" data-i18n="dl.btnSetup">下载</a>
-          </div>
-
-          <div class="dl-row" data-reveal>
-            <div class="dl-main">
-              <div class="dl-head">
-                <strong data-i18n="dl.portableKind">Portable 单文件</strong>
-                <span class="mono muted dl-size">60.21 MiB</span>
-              </div>
-              <div class="dl-file mono">openconverter-v0.4.0-tauri-windows-x64-portable.exe</div>
-              <details class="hash-fold">
-                <summary data-i18n="dl.toggleHash">SHA-256</summary>
-                <div class="dl-hash-row">
-                  <code class="mono">19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2</code>
-                  <button class="copy-btn" type="button" data-copy="19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2" data-i18n="dl.copy">复制</button>
-                </div>
-              </details>
-            </div>
-            <a class="btn btn-outline btn-sm" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe" rel="noopener noreferrer" data-i18n="dl.btnPortable">下载</a>
-          </div>
-        </div>
-
-        <div class="dl-extra" data-reveal>
-          <div class="dl-links">
-            <a class="mono" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a>
-            <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer" data-i18n="dl.releaseLink">Release v0.4.0</a>
-          </div>
-          <div class="cmd-inline">
-            <code class="mono">Get-FileHash .\openconverter-v0.4.0-tauri-windows-x64-setup.exe -Algorithm SHA256</code>
-            <button class="copy-btn" type="button" data-copy="Get-FileHash .\openconverter-v0.4.0-tauri-windows-x64-setup.exe -Algorithm SHA256" data-i18n="dl.copyCmd">复制</button>
-          </div>
-        </div>
+    <section class="wrap region split" id="platforms">
+      <div class="heading" data-reveal><span class="index">01</span><h2 data-en="Supported formats">支持格式</h2><p data-en="Select a track to try the demo.">选一首，试试转换效果。</p></div>
+      <div class="list" data-reveal>
+        <a class="ledger-row" data-track="0" href="#demo"><img loading="lazy" src="./assets/undertow.webp" alt="" width="60" height="60"><span><strong data-en="NetEase Cloud Music">网易云音乐</strong><small data-en="Works offline">可离线转换</small></span><span class="fmt mono">.ncm</span><svg><use href="#arrow"/></svg></a>
+        <a class="ledger-row" data-track="1" href="#demo"><img loading="lazy" src="./assets/altitude.webp" alt="" width="60" height="60"><span><strong data-en="QQ Music">QQ 音乐</strong><small data-en="Sign in to the desktop client">需登录本机客户端</small></span><span class="fmt mono">.mflac</span><svg><use href="#arrow"/></svg></a>
+        <a class="ledger-row" data-track="2" href="#demo"><img loading="lazy" src="./assets/afterglow.webp" alt="" width="60" height="60"><span><strong data-en="Kugou Music">酷狗音乐</strong><small data-en="Uses the local music library">自动识别本地曲库</small></span><span class="fmt mono">.kgg v5</span><svg><use href="#arrow"/></svg></a>
       </div>
     </section>
-
-    <!-- 05 FAQ -->
-    <section class="section" id="faq">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <p class="section-eyebrow mono" data-i18n="faq.eyebrow">05 · 常见问题</p>
-          <h2 data-i18n="faq.title">FAQ</h2>
+    <section class="wrap region" id="demo">
+      <div class="heading across" data-reveal><span class="index">02</span><h2 data-en="Conversion demo">转换演示</h2><p data-en="Simulation only. No file contents are read or uploaded.">仅模拟转换，不读取或上传文件内容。</p></div>
+      <div class="mixer" id="demoDrop" data-reveal>
+        <div class="samples" role="group" aria-label="示例文件" data-label="Sample files">
+          <button class="chip" aria-pressed="false" data-track="0"><span>Undertow</span><span class="mono">.ncm</span></button>
+          <button class="chip" aria-pressed="false" data-track="1"><span>Altitude</span><span class="mono">.mflac</span></button>
+          <button class="chip" aria-pressed="false" data-track="2"><span>Afterglow</span><span class="mono">.kgg</span></button>
         </div>
-
-        <div class="faq-list">
-          <details class="faq-item" open>
-            <summary data-i18n="faq.q1">SmartScreen 提示未知发布者怎么办？</summary>
-            <div class="faq-panel">
-              <p data-i18n="faq.a1">v0.4.0 未代码签名，核对上方 SHA-256 或官方 SHA256SUMS.txt 后再决定运行。</p>
-            </div>
-          </details>
-          <details class="faq-item">
-            <summary data-i18n="faq.q2">会上传音频或凭据吗？</summary>
-            <div class="faq-panel">
-              <p data-i18n="faq.a2">不会。无自建服务器，仅补全歌词/封面或取 QQ 单曲 ekey 时直连对应平台。</p>
-            </div>
-          </details>
-          <details class="faq-item">
-            <summary data-i18n="faq.q3">有哪些已知限制或未测项？</summary>
-            <div class="faq-panel">
-              <p data-i18n="faq.a3">仅含 Windows x64（无 Android APK、macOS 或 Linux）；原生拖拽、安装卸载及 .kwm/.kgm/.uc/yt-dlp 尚未实测或迁入。</p>
-            </div>
-          </details>
-          <details class="faq-item">
-            <summary data-i18n="faq.q4">使用什么协议？</summary>
-            <div class="faq-panel">
-              <p data-i18n="faq.a4">MIT + NO CLAUDE License（MITNC-1.0，源码可用，非 Apache-2.0），全文见 GitHub 仓库 LICENSE。</p>
-            </div>
-          </details>
+        <div class="meter">
+          <div class="status"><svg class="demo-check" viewBox="0 0 24 24"><path d="m3 12 6 6L21 5"/></svg><span id="demoStageText" role="status">点击示例，或拖入文件</span></div>
+          <div id="demoOdometer" role="progressbar" aria-label="转换进度" data-label="Conversion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="digits" aria-hidden="true">0</span><span>%</span></div>
         </div>
+        <div class="bars"><button type="button" id="wavePlayBtn" aria-pressed="false" aria-label="播放波形动画" title="播放波形动画"><svg><use href="#play"/></svg></button><canvas id="waveCanvas" aria-hidden="true"></canvas></div>
+        <div class="rail"><div id="demoBar"></div></div>
+      </div>
+    </section>
+    <section class="wrap region split workflow" id="how-it-works">
+      <div class="heading" data-reveal><span class="index">03</span><h2 data-en="On your desktop">桌面应用</h2>
+        <ol id="pipelineSteps"><li class="step-item" data-en="Add your tracks">导入本地歌曲</li><li class="step-item" data-en="Choose FLAC and a folder">选择 FLAC 和输出目录</li><li class="step-item" data-en="Convert the batch">批量转换并保存</li></ol>
+        <p class="tech">Rust + Tauri 2 · Windows x64</p>
+      </div>
+      <button class="beam-frame" type="button" id="screenshot" data-reveal aria-label="查看 Windows 实拍大图" data-label="Enlarge Windows screenshot">
+        <span class="shot-head"><span data-en="Conversion queue">转换队列</span><svg><use href="#expand"/></svg></span>
+        <span class="queue"><img src="./assets/desktop-v040-win.png" width="1100" height="720" alt="OpenConverter v0.4.0 · Windows" loading="lazy"></span>
+      </button>
+    </section>
+    <section class="wrap region split" id="download">
+      <div class="heading" data-reveal><span class="index">04</span><h2 data-en="Download">下载</h2><p>Windows x64 · <span class="mono">v0.4.0</span></p></div>
+      <div class="downloads" data-reveal>
+        <article><div class="package"><strong data-en="Installer">安装版</strong><small>63.18 MB</small><a class="btn primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe" aria-label="下载安装版" data-label="Download installer"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
+          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
+        </article>
+        <article><div class="package"><strong data-en="Portable">便携版</strong><small>63.14 MB</small><a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe" aria-label="下载便携版" data-label="Download portable"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
+          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
+        </article>
+        <div class="links"><a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0"><span data-en="Release notes">版本说明</span><svg class="external"><use href="#arrow"/></svg></a><a href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt<svg class="external"><use href="#arrow"/></svg></a></div>
+      </div>
+    </section>
+    <section class="wrap region split" id="faq">
+      <div class="heading" data-reveal><span class="index">05</span><h2 data-en="Questions">常见问题</h2></div>
+      <div class="questions" data-reveal>
+        <details class="faq-item"><summary data-en="Which files have been tested?">哪些文件已经过实测？</summary><p data-en="11 tracks on Windows x64: 1 NCM, 7 MFLAC (musicex v1) and 3 KGG v5. This preview has no Android APK, macOS or Linux package.">Windows x64 实测 11 首：网易云 1 首、QQ 音乐 7 首（musicex v1）、酷狗 3 首（KGG v5）。本版暂无 Android APK、macOS 和 Linux 安装包。</p></details>
+        <details class="faq-item"><summary data-en="Does my music leave my computer?">会上传我的音乐吗？</summary><p data-en="No. Audio stays on your computer. Fetching lyrics, cover art or QQ track information may require a connection to the music service.">不会。音频在本机处理，获取歌词、封面或 QQ 音乐曲目信息时会连接相应平台。</p></details>
+        <details class="faq-item"><summary data-en="Why does Windows show an unknown publisher?">为什么 Windows 提示未知发布者？</summary><p data-en="The v0.4.0 binaries are unsigned. Compare the file’s SHA-256 with the release checksum before running it.">v0.4.0 尚未签名。请在运行前核对下载文件的 SHA-256 与发布页校验值。</p></details>
+        <details class="faq-item"><summary data-en="What license covers the source?">源码使用什么许可协议？</summary><p><span data-en="The source is available under the ">源码采用 </span><a href="https://github.com/nailong-hub/OpenConverter/blob/main/LICENSE">MIT + NO CLAUDE License (MITNC-1.0)</a><span data-en=".">。</span></p></details>
       </div>
     </section>
   </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-left">
-        <span class="brand brand-sm">
-          <img src="./assets/icon.svg" alt="" width="16" height="16">
-          <span>OpenConverter</span>
-        </span>
-        <a class="mono footer-license" href="https://github.com/nailong-hub/OpenConverter/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MITNC-1.0</a>
-        <span class="muted" data-i18n="footer.compliance">仅限处理有权访问的内容，不绕过付费或 DRM。</span>
-      </div>
-      <div class="footer-right">
-        <a href="https://github.com/nailong-hub/OpenConverter" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer" data-i18n="footer.release">Release v0.4.0</a>
-        <a href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
-      </div>
-    </div>
-  </footer>
-
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="./app.js?v=4" defer></script>
+  <footer class="wrap"><a class="brand" href="#top"><img src="./assets/mark.svg" alt="" width="26" height="26">OpenConverter</a><span data-en="Only convert music you have the right to use.">仅限转换你有权使用的音乐。</span><a href="https://github.com/nailong-hub/OpenConverter/blob/main/LICENSE">MITNC-1.0</a><a href="https://github.com/nailong-hub/OpenConverter">GitHub<svg class="external"><use href="#arrow"/></svg></a></footer>
+  <dialog id="preview" aria-label="Windows 应用实拍" data-label="Windows application screenshot"><form method="dialog"><span>OpenConverter · Windows x64 · v0.4.0</span><button autofocus aria-label="关闭" data-label="Close">×</button></form><div><img width="1100" height="720" alt="OpenConverter v0.4.0" loading="lazy" src="./assets/desktop-v040-win.png"></div></dialog>
+  <div id="toast" role="status" hidden></div>
 </body>
 </html>
