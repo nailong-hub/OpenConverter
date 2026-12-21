@@ -211,9 +211,10 @@ class RustCoreAdapterTest {
         assertTrue(missErr!!.message!!.contains("No KGG keys imported"))
     }
 
-    @Test fun unwrapCoreErrorMessage_strips_uniffi_message_prefix() {
-        val err = CoreException.DecodeFailed("检测到 KGG crypto version 7，当前版本暂不支持；请在 GitHub Issue #6 附上样本文件与报错以供分析支持")
-        assertFalse(unwrapCoreErrorMessage(err).startsWith("message="))
+    @Test fun unwrapCoreErrorMessage_returns_detail_message() {
+        val expected = "检测到 KGG crypto version 7，当前版本暂不支持；请在 GitHub Issue #6 附上样本文件与报错以供分析支持"
+        val err = CoreException.DecodeFailed(expected)
+        assertEquals(expected, unwrapCoreErrorMessage(err))
         assertTrue(unwrapCoreErrorMessage(err).contains("Issue #6"))
     }
 

@@ -31,12 +31,14 @@ fi
 mkdir -p "$JNILIBS_DIR" "$KOTLIN_OUT_DIR"
 
 echo "Building Android shared libraries (arm64-v8a, x86_64)..."
-cargo ndk \
-  --manifest-path "$CRATE_DIR/Cargo.toml" \
-  -t arm64-v8a \
-  -t x86_64 \
-  -o "$JNILIBS_DIR" \
-  build --release --locked
+(
+  cd "$CRATE_DIR"
+  cargo ndk \
+    -t arm64-v8a \
+    -t x86_64 \
+    -o "$JNILIBS_DIR" \
+    build --release --locked
+)
 
 echo "Generating Kotlin UniFFI bindings from arm64-v8a library..."
 cargo run \

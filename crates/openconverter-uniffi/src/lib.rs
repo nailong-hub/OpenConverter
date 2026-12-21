@@ -17,21 +17,21 @@ uniffi::setup_scaffolding!();
 
 #[derive(Debug, Clone, uniffi::Error)]
 pub enum CoreError {
-    DecodeFailed { message: String },
+    DecodeFailed { detail: String },
 }
 
 impl fmt::Display for CoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DecodeFailed { message } => f.write_str(message),
+            Self::DecodeFailed { detail } => f.write_str(detail),
         }
     }
 }
 
 impl std::error::Error for CoreError {}
 
-fn map_err(message: String) -> CoreError {
-    CoreError::DecodeFailed { message }
+fn map_err(detail: String) -> CoreError {
+    CoreError::DecodeFailed { detail }
 }
 
 #[derive(Debug, Clone, uniffi::Record)]

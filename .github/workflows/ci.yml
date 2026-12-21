@@ -120,3 +120,10 @@ jobs:
       - name: Run Android JVM unit tests and debug APK build
         working-directory: android
         run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Upload Android debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: openconverter-android-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

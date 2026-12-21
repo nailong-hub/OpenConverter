@@ -70,8 +70,7 @@ object UniffiRustCoreBackend : RustCoreBackend {
 }
 
 internal fun unwrapCoreErrorMessage(error: CoreException): String = when (error) {
-    // uniffi 0.29 generates `override val message get() = "message=${ `message` }"` when the Rust field is named `message`.
-    is CoreException.DecodeFailed -> error.message.removePrefix("message=")
+    is CoreException.DecodeFailed -> error.detail
 }
 
 private inline fun <T> unwrapCoreError(block: () -> T): T = try {
