@@ -51,14 +51,14 @@ test('lyric-matcher: parses filenames, swaps artist/title, rejects unrequested v
   assert.strictEqual(
     matcher.scoreCandidate(
       { title: 'song', artist: '', durationSec: 2 },
-      { id: '25781302', title: 'Song', artist: 'BIGBANG', durationSec: 259.693 },
+      { id: '10000001', title: 'Song', artist: 'Demo Artist', durationSec: 259.693 },
     ),
     0,
   );
   assert.strictEqual(
     matcher.pickBestCandidate(
       { title: 'song', artist: '', durationSec: 2 },
-      [{ id: '25781302', title: 'Song', artist: 'BIGBANG', durationSec: 259.693 }],
+      [{ id: '10000001', title: 'Song', artist: 'Demo Artist', durationSec: 259.693 }],
       0.72,
     ),
     null,

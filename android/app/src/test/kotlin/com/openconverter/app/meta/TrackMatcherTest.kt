@@ -43,7 +43,7 @@ class TrackMatcherTest {
             0.0,
             TrackMatcher.score(
                 TrackQuery(title = "song", artist = "", durationSec = 2.0),
-                TrackCandidate("25781302", "Song", "BIGBANG", 259.693),
+                TrackCandidate("10000001", "Song", "Demo Artist", 259.693),
             ),
             0.0001,
         )

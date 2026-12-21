@@ -917,7 +917,7 @@ mod tests {
     fn hard_duration_gate_rejects_mismatch_over_20s() {
         let q = TrackQuery {
             title: "Song".to_string(),
-            artist: "BIGBANG".to_string(),
+            artist: "Demo Artist".to_string(),
             duration_sec: Some(2.0),
         };
         let c = TrackCandidate {
@@ -925,7 +925,7 @@ mod tests {
             mid: String::new(),
             hash: String::new(),
             title: "Song".to_string(),
-            artist: "BIGBANG".to_string(),
+            artist: "Demo Artist".to_string(),
             duration_sec: Some(259.7),
             cover_url: None,
         };
@@ -935,9 +935,9 @@ mod tests {
 
     #[test]
     fn parses_filename_and_merges_translated_lrc() {
-        let (artist, title) = parse_filename_query("BIGBANG - 하루하루 (一天一天).mflac");
-        assert_eq!(artist, "BIGBANG");
-        assert_eq!(title, "하루하루 (一天一天)");
+        let (artist, title) = parse_filename_query("Demo Artist - Sample Song (Remix).mflac");
+        assert_eq!(artist, "Demo Artist");
+        assert_eq!(title, "Sample Song (Remix)");
 
         let json = r#"{"lrc":{"lyric":"[00:01.00]Hello\n[00:05.00]World"},"tlyric":{"lyric":"[00:01.00]你好\n[00:05.00]世界"}}"#;
         let merged = to_lrc_str(json).unwrap();

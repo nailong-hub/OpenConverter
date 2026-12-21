@@ -231,8 +231,8 @@ mod tests {
     #[test]
     fn escapes_ffmeta_and_parses_tags() {
         assert_eq!(escape_ffmeta("a=b;c#d\\e\nf"), "a\\=b\\;c\\#d\\\\e\\\nf");
-        let parsed = parse_ffprobe_tags_json(r#"{"format":{"tags":{"TITLE":"江南","EMPTY":"","NUM":123}}}"#);
-        assert_eq!(parsed.get("TITLE").map(String::as_str), Some("江南"));
+        let parsed = parse_ffprobe_tags_json(r#"{"format":{"tags":{"TITLE":"Demo Track","EMPTY":"","NUM":123}}}"#);
+        assert_eq!(parsed.get("TITLE").map(String::as_str), Some("Demo Track"));
         assert!(!parsed.contains_key("EMPTY"));
         assert!(!parsed.contains_key("NUM"));
     }

@@ -1,0 +1,15 @@
+{
+  "bundle": {
+    "targets": ["nsis"],
+    "resources": {
+      "../scripts/win-deps/ffmpeg.exe": "ffmpeg.exe",
+      "../scripts/win-deps/ffprobe.exe": "ffprobe.exe"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  }
+}

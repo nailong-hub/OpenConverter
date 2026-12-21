@@ -28,22 +28,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ],
-    "resources": {
-      "../scripts/win-deps/ffmpeg.exe": "ffmpeg.exe",
-      "../scripts/win-deps/ffprobe.exe": "ffprobe.exe"
-    },
-    "windows": {
-      "nsis": {
-        "installMode": "currentUser",
-        "installerHooks": "windows/hooks.nsh"
-      }
-    }
+    ]
   }
 }
