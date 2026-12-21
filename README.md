@@ -1,195 +1,172 @@
 <div align="center">
 
 <p align="center">
-  <img src="build/icons/icon.png" alt="OpenConverter" width="112">
+  <img src="build/icons/icon.png" alt="OpenConverter" width="96">
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand-wordmark.png">
-    <img src="assets/brand-wordmark-light.png" alt="OpenConverter" width="440">
+    <img src="assets/brand-wordmark-light.png" alt="OpenConverter" width="360">
   </picture>
 </p>
 
-### 跨平台轻量级音频格式转换与本地解码工具链
-
-[English](./README_EN.md) | 简体中文
-
 <p align="center">
-面向音频工作流的轻量级格式转换与解密工具。<br/>
-<b>桌面端</b>基于 JavaScript 解码管线 + Electron + FFmpeg 转码后端构建；<br/>
-<b>Android 端</b>基于 Jetpack Compose + 纯 Kotlin 解码器 + FFmpegKit 架构实现。
+  基于 Rust 核心与 Tauri 2 的本地无损音频转换工具（Windows x64 预览版 <code>v0.4.0</code>）
 </p>
 
-[![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#desktop-安装)
-[![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](#desktop-安装)
-[![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=black)](#android-安装)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-D22128?style=for-the-badge)](LICENSE)
+<p align="center">
+  <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/release-v0.4.0-1db954?style=flat-square" alt="Release v0.4.0"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-0078d4?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/core-Rust%20%2B%20Tauri%202-24292e?style=flat-square" alt="Rust + Tauri 2">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-555555?style=flat-square" alt="License Apache-2.0"></a>
+</p>
+
+<p align="center">
+  <a href="#下载与校验-v040">下载 v0.4.0</a> ·
+  <a href="#已验证支持范围">支持范围</a> ·
+  <a href="#源码构建与测试">构建与测试</a> ·
+  <a href="#english-summary">English Summary</a>
+</p>
 
 </div>
 
 ---
 
-## 项目介绍
+OpenConverter 将用户有权访问的加密音频在本地解密并封装为无损 FLAC，保留元数据、封面与歌词。
 
-* **隐私至上**：解密与转码在本机完成。网易云歌词默认按歌曲 id 请求（设置里可关）。不上传音频。
-* **真实转码**：内置 FFmpeg / FFmpegKit。桌面端输出 MP3 / FLAC / WAV / M4A / OGG；手机端输出 MP3 / FLAC / WAV / M4A。
-* **链接解析（桌面端 · 原型）**：粘贴 Bilibili / YouTube 视频链接，解析标题与分P 后取纯音频流——B站 DASH 音频直接转封装 M4A（不重编码），YouTube 经 yt-dlp 提取；仅支持公开、免费内容，需登录态/会员/地区授权的内容不在处理范围（见免责声明）。
+`v0.4.0` 以 Rust 核心（[`crates/openconverter-core`](crates/openconverter-core)）与 Tauri 2 桌面外壳（[`src-tauri`](src-tauri)）构建，1:1 复用现有 React 渲染层。安装包与 Portable 单文件约 **63 MB**（较 Electron `v0.3.12` 的 ~137 MB 缩减约 54%），随包附带 `ffmpeg.exe`、`ffprobe.exe` 与 `WebView2Loader.dll`，运行时不依赖系统 `PATH`。
 
----
+> 原英文文档 [`README_EN.md`](README_EN.md) 保留的是早期 Electron / Android 说明，尚未同步至 `v0.4.0`；当前版本摘要见文末 [English Summary](#english-summary)。
 
-## 界面预览
+## 界面参考
 
 <p align="center">
-  <img src="assets/screenshots/desktop-convert.png" alt="桌面端转换" width="100%" />
+  <img src="assets/screenshots/desktop-convert.png" alt="OpenConverter 桌面转换界面参考" width="88%">
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/android-convert.png" alt="手机端转换" width="280" />
+  <sub>上图为 <code>v0.3.9</code> Linux 桌面端截图。Tauri <code>v0.4.0</code> 1:1 复用同一渲染层；Windows <code>v0.4.0</code> 窗口实机截图尚未采集。</sub>
 </p>
 
----
+## 已验证支持范围
 
-## 支持的加密格式
+以下 3 个平台已通过 [`crates/openconverter-core`](crates/openconverter-core)（`038d477`）真实样本回归（**11/11** `pcmEqual`、`STREAMINFO_MD5` 匹配、`ffmpeg` 全曲解码 `stderrLines=0`，标签、封面与歌词齐全）：
 
-| 格式扩展名 | 对应来源平台 |
-|:---|:---|
-| `.ncm` | 网易云音乐 |
-| `.kwm` | 酷我音乐 |
-| `.kgm` / `.kgma` / `.vpr` 等 | 酷狗音乐 |
-| `.kgg` / `.kgg.flac` | 酷狗音乐（v5：桌面端支持全盘自动扫描/导入；Android 端支持原生 Root 同步、公共目录扫描及在设置中导入 `kgg.key` / `KGMusicV3.db`） |
-| `.mgg` / `.mgg1` / `.bkc` 等 | QQ 音乐（桌面端支持手动 ekey；Android 处理部分内嵌密钥布局） |
-| `.mp3` / `.flac` / `.wav` 等明文音频 | 任何平台 |
+| 平台与格式 | 样本数 | 密钥来源与处理 | 验证备注 |
+| :--- | :---: | :--- | :--- |
+| 网易云音乐 `.ncm` | 1 / 1 | 离线解析内嵌 AES / RC4 密钥 | 保留内嵌封面、标题/艺人/专辑标签，生成 `.lrc` 并写入内嵌歌词 |
+| QQ 音乐 `.mflac` / `musicex` v1 | 7 / 7 | 自动检测运行且已登录的本机 QQ 音乐会话，直连平台接口获取单曲 ekey 并缓存 | 修复 `0x7fff` 偏移回绕并恢复 FLAC CRC-16 末字节；7 首输出字节数与 Electron 版一致 |
+| 酷狗音乐 `.kgg` v5 | 3 / 3 | 自动扫描本机 `KGMusicV3.db`（缺密钥时按需重扫） | TEA 解包 + QMC2（Map / RC4），剥离 15 字节固定尾部标记；3 首输出字节数与 Electron 版一致；遇到 v7 格式提示 Issue #6 |
 
----
+S3 打包阶段另在剥离 `win-deps` 的 `PATH` 下，用 `openconverter-core.exe` 与随包 `ffmpeg.exe` / `ffprobe.exe` 抽测三平台各 1 首通过（注：`.ncm` 前两次写入 `D:` 测试目录曾偶发 `os error 32` 文件占用，写 `C:` 与重试 `D:` 均通过，未定位瞬时持锁进程）。
 
-## 安装指南
+**未迁移与不保证范围**：`.kwm`、`.kgm`、`.uc` 以及链接解析 / `yt-dlp` 在 Tauri `v0.4.0` 中暂未迁入 Rust 核心，界面仅提示未迁移，不在本版保障范围内。
 
-### Desktop 安装
+## 下载与校验 (`v0.4.0`)
 
-从 [Releases 页面](https://github.com/nowa277/OpenConverter/releases) 下载对应系统的最新安装包：
+发布页：[GitHub Release `v0.4.0`](https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0)
 
-#### Debian / Ubuntu
-```bash
-# AppImage 安装与运行（推荐）
-chmod +x openconverter-v0.3.11-linux-x64.AppImage
-./openconverter-v0.3.11-linux-x64.AppImage
+| 资产 | 大小 | SHA-256 |
+| :--- | ---: | :--- |
+| [`openconverter-v0.4.0-tauri-windows-x64-setup.exe`](https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe) | 63,175,643 B (60.25 MiB) | `6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb` |
+| [`openconverter-v0.4.0-tauri-windows-x64-portable.exe`](https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe) | 63,136,729 B (60.21 MiB) | `19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2` |
+| [`SHA256SUMS.txt`](https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt) | 233 B | `eebceafec009422558b7fb00d76d7b543060fd83b0f665f863fb7ff9b1b5b3a9` |
 
-# Deb 包安装（Linux 需要系统里已有 ffmpeg）
-sudo apt install ffmpeg
-sudo apt install ./openconverter-v0.3.11-linux-amd64.deb
+已用 `7z x` 核实安装包与 Portable 包内均包含 `openconverter.exe`、`WebView2Loader.dll`、`ffmpeg.exe` 与 `ffprobe.exe`；`llvm-objdump` 检查主程序无 MinGW 运行时 DLL 依赖。下载后可用 PowerShell 校验：
+
+```powershell
+Get-FileHash .\openconverter-v0.4.0-tauri-windows-x64-setup.exe -Algorithm SHA256
 ```
 
-#### Windows
-* **便携版（推荐）**：`openconverter-v0.3.11-windows-x64-portable.exe`
-  双击直接运行，可随身携带。
-* **NSIS 安装包**：`openconverter-v0.3.11-windows-x64-setup.exe`
-  双击根据向导安装。
-* *提示：Windows 端已内置 `ffmpeg.exe` 与 `ffprobe.exe`，无需手动安装 FFmpeg。首次启动若弹出 Windows Defender 未签名提示，点击“更多信息” -> “仍要运行”即可。*
+**当前未验证项与限制**：
 
----
+- **Windows 未代码签名**：运行前请核对 SHA-256，SmartScreen 可能弹出未知发布者提示。
+- **GUI 与安装流程未实测**：尚未在 `v0.4.0` 上启动 GUI 验证原生拖拽、文件选择器、`oc_invoke` IPC、WebView2 实际渲染一致性，也未实测 `setup.exe` 安装/卸载及 `portable.exe` 自解压启动。
+- **平台覆盖**：仅发布 Windows x64（`x86_64-pc-windows-gnullvm`）产物，未构建 MSVC、macOS 或 Linux 包。
 
-### Android 安装
+## Android 端现状
 
-从 [Releases 页面](https://github.com/nowa277/OpenConverter/releases) 下载最新的 APK 文件安装：
+- [`crates/openconverter-uniffi`](crates/openconverter-uniffi)、由 `uniffi-bindgen 0.29.5` 生成的 [`openconverter_uniffi.kt`](android/app/src/main/kotlin/uniffi/openconverter_uniffi/openconverter_uniffi.kt) 及可选适配器（[`RustCoreDecoders.kt`](android/app/src/main/kotlin/com/openconverter/app/decoders/RustCoreDecoders.kt)、`DefaultDecoders.registryWithRustCore`）已接入源码，保留 Jetpack Compose UI 与原默认 `DefaultDecoders.registry(...)`。
+- 因当前构建机缺乏 JDK 与 Android NDK，尚未交叉编译 `.so` 动态库、运行 Gradle Kotlin 单测或构建 APK，也未完成真机验证。**`v0.4.0` Release 不附带 Android APK。**
+- Android release 签名参数已改为从环境变量（`OC_KEYSTORE_PATH`、`OC_KEYSTORE_PASSWORD`、`OC_KEY_ALIAS`、`OC_KEY_PASSWORD`）或 `android/local.properties` 读取；早期提交曾包含硬编码签名口令，新发版前应按已泄漏评估轮换密钥库。
 
-* **arm64-v8a**：`openconverter-v1.4.6-android-arm64-v8a.apk` (推荐，适合绝大多数现代智能手机)
-* **x86_64**：`openconverter-v1.4.6-android-x86_64.apk` (适合在 Android 模拟器上运行与调试)
+## 本地处理与合规边界
 
-酷狗 `.kgg` 需要对应歌曲的密钥，只保存在本机：
-1. **Root 授权设备**：设置里打开「自动同步」，或点「同步密钥」；读取结果取决于客户端文件布局和访问权限。
-2. **通过 SAF 导入**：在设置中选择有权使用的 `kgg.key`、`mggkey` 或 `KGMusicV3.db`。公共目录扫描受 Android 存储权限影响。
+- 音频解密、标签合并与封装全部在本机完成，不设自建转换服务器，不收集或上传任何音频、Cookie 或密钥。
+- 仅在拉取歌词/封面，或为 QQ `musicex` 曲目直连对应平台接口取回单曲 ekey 时发起网络请求；本机登录态与密钥仅在本机内存或本地安全存储中使用。
+- 仅限用于处理用户有权访问的音频内容，不绕过付费、会员、地区或 DRM 限制。
 
-> [!IMPORTANT]
-> **Android 端 KGG 解密策略指南：**
-> 1. **已 Root**：设置里点「同步密钥」，或打开「自动同步」。
-> 2. **未 Root 设备**：把电脑上的 `KGMusicV3.db`（Windows 上通常在 `C:\Users\Public\KuGou\KGMusic\KGMusicV3.db`）或 `kgg.key` 放到手机「下载」或「音乐」，或在设置里点「导入」。
-> 3. **降级方案（可选）**：将手机酷狗音乐降级至早期版本，下载的文件格式为 `.kgm` / `.kgma`，此类格式完全免 Root、免导入，可在 OpenConverter 中直接批量转换。
+## 仓库结构
 
-| 格式后缀 | 对应版本及音质 | 手机端解密是否需要密钥数据库？ | 结论与使用建议 |
-| :--- | :--- | :--- | :--- |
-| **`.kgm`** | 早期格式，标准或高品质 MP3 | ❌ 不需要 (免 Root / 免导入) | 完全可解。可直接在手机版 OpenConverter 中进行一键转换。 |
-| **`.kgma`** | 早期格式，超高品质或无损 FLAC | ❌ 不需要 (免 Root / 免导入) | 完全可解。可直接在手机版 OpenConverter 中进行一键转换。 |
-| **`.vpr`** | 酷狗彩铃格式 | ❌ 不需要 (免 Root / 免导入) | 完全可解。可直接在手机版 OpenConverter 中进行一键转换。 |
-| **`.kgg`** | 现代格式，酷狗专属加密 | ⚠️ 需要逐曲密钥 | 已支持。Root 设备一键直接提取；未 Root 设备可放 `kgg.key` / `KGMusicV3.db` 于公共目录或设置中导入。 |
-| **`.kgg.flac`** | 现代格式，酷狗无损加密 | ⚠️ 需要逐曲密钥 | 已支持。Root 设备一键直接提取；未 Root 设备可放 `kgg.key` / `KGMusicV3.db` 于公共目录或设置中导入。 |
+```text
+crates/openconverter-core/     # Rust 解码、本机检测、歌词封面与转换管线（含 CLI）
+crates/openconverter-uniffi/   # 面向 Android 的纯离线 UniFFI 绑定（--no-default-features 核心）
+src-tauri/                     # Tauri 2 桌面外壳（复用 React 渲染层）
+src/                           # 前端渲染层与原 Electron 桌面端实现/测试
+android/                       # Jetpack Compose Android 客户端与 UniFFI 可选接入
+scripts/                       # 版本校验与构建辅助脚本
+```
 
+## 源码构建与测试
 
-  ---
+### Rust 核心与 UniFFI（本机已通过）
 
-## 源码编译开发
-
-如果你需要从源码构建本项目，请确保您的计算机上配置了 Node.js 18+ 与 Android SDK（如果编译 Android 版本）。
-
-### 编译桌面端 (Electron)
 ```bash
-# 安装依赖
+# 默认桌面 feature（15/15）
+cd crates/openconverter-core && cargo test --locked
+
+# 纯离线 Android feature（9/9，无 OpenSSL / C sqlite3 依赖）
+cd crates/openconverter-core && cargo test --locked --no-default-features
+
+# UniFFI 绑定测试与 bindgen 构建（4/4）
+cd crates/openconverter-uniffi && cargo test --locked && cargo build --locked --features bindgen
+```
+
+命令行回归入口（不打印任何凭据或密钥）：
+
+```bash
+openconverter-core probe-env
+openconverter-core convert --out <DIR> --format flac --ffmpeg <PATH> --ffprobe <PATH> <INPUT>...
+```
+
+### 渲染层、桌面端与版本校验
+
+```bash
 npm install
-
-# 编译前端静态资源
 npm run build:renderer
+npm run check:commercial
+npm test
+node scripts/check-android-version.js --tag v0.4.0
 
-# 编译 Linux 软件包 (AppImage/Deb)
-npm run build:linux
-
-# 编译 Windows 软件包 (需要 wine64 环境)
-npm run build:win
+# Windows x64 Tauri NSIS 打包（gnullvm 工具链需在环境中配置）
+cargo-tauri build --bundles nsis --target x86_64-pc-windows-gnullvm
 ```
 
-### 编译 Android 端
-```bash
-cd android
-
-# 运行本地单元测试
-./gradlew testDebugUnitTest connectedDebugAndroidTest
-
-# 编译并打包 Debug/Release APK
-./gradlew :app:assembleRelease
-```
-
-#### Android 签名与版本注入（不再在仓库硬编码口令）
-
-Release 签名参数按优先级从**环境变量**或 `android/local.properties`（已 `.gitignore`）读取，缺省时构建无签名 APK：
-
-```properties
-# android/local.properties（仅本机保存，勿提交）
-oc.keystore.path=/abs/path/to/release.jks
-oc.keystore.password=<your-store-password>
-oc.key.alias=<your-key-alias>
-oc.key.password=<your-key-password>
-```
-
-对应环境变量：`OC_KEYSTORE_PATH`、`OC_KEYSTORE_PASSWORD`、`OC_KEY_ALIAS`、`OC_KEY_PASSWORD`。发版时可通过 Gradle 属性注入版本号（与 git tag 保持一致），并运行校验脚本：
+### Android UniFFI 交叉编译与单测（需 JDK 17 + Android NDK r27c，本机未执行）
 
 ```bash
-cd android && ./gradlew :app:assembleRelease -PocVersionName=1.4.8 -PocVersionCode=20
-node scripts/check-android-version.js --tag v1.4.8-android
+rustup target add aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk --locked
+export ANDROID_NDK_HOME=/path/to/android-ndk
+bash android/scripts/build-rust-android.sh
+bash android/scripts/fetch-ffmpeg-kit.sh
+cd android && ./gradlew testDebugUnitTest assembleDebug --no-daemon
 ```
 
-> [!WARNING]
-> **历史凭据提示**：早期 Git 提交中曾出现硬编码的 release keystore 口令。请按已泄漏处理，在发布新版本前评估轮换签名密钥库（注意更换签名后老用户无法直接覆盖安装，需在 Release 说明中明确提示）。
+## 许可证
 
-真实 KGG 样本不会进入仓库。维护者可在已启动的 Android 设备或模拟器上运行环境门控的逐字节等价验证：
-
-```bash
-KGG_FIXTURE_DIR=/local/kgg \
-KGG_KEY_SOURCE=/local/KGMusicV3.db \
-KGG_EXPECTED_DIR=/local/reference \
-android/scripts/verify-kgg-v5.sh
-```
-
-`reference` 必须是同一批输入经独立参考实现解密得到的明文目录，保持相同相对路径并使用真实容器扩展名。脚本只暂存本地材料用于测试，结束后自动清理设备和主机临时文件。
+以仓库根目录现有 [LICENSE](LICENSE) 文件为准（Apache License 2.0）。
 
 ---
 
-## 免责声明
+## English Summary
 
-本项目仅作为个人音频学习、文件格式整理及兼容性研究的技术工具使用，不涉及任何版权音频内容的提供、分发或存储。使用者在使用过程中应严格遵守相关法律法规，尊重音乐作品著作权人的合法权益，不得将本工具用于任何侵犯著作权的行为。由于使用本工具引发的任何法律争议或纠纷，均由使用者自行承担，与本项目作者及贡献者无关。
+OpenConverter `v0.4.0` is a Windows x64 preview built on a Rust core (`crates/openconverter-core`) and a Tauri 2 desktop shell (`src-tauri`), reusing the existing React renderer 1:1. Packaged installer and portable binaries are ~63 MB (~54% smaller than Electron `v0.3.12`) and bundle `ffmpeg.exe`, `ffprobe.exe`, and `WebView2Loader.dll`.
 
-链接解析功能（Bilibili / YouTube）仅用于获取公开、免费、用户有权访问的内容的音频，仅供个人学习与已授权内容使用；不绕过 DRM、会员、付费或地区限制，不处理受版权保护技术措施保护的内容；所需登录态凭据（如 cookie）仅保存在用户本机，不上传、不写日志、不进仓库。
-
----
-
-## 开源许可证
-
-本项目基于 [Apache License 2.0](./LICENSE) 协议开源。
+- **Verified platforms (11/11 real samples in `openconverter-core` `038d477`, `pcmEqual`, matching `STREAMINFO_MD5`, `ffmpeg` stderr 0)**: NetEase `.ncm` (1/1, offline embedded key), QQ Music `.mflac` / `musicex` v1 (7/7, auto-detects signed-in local QQ Music session), and Kugou `.kgg` v5 (3/3, auto-scans local `KGMusicV3.db`). Outputs FLAC with metadata, cover art, and lyrics.
+- **Not migrated / not guaranteed in Tauri `v0.4.0`**: `.kwm`, `.kgm`, `.uc`, and `links:resolve` / `yt-dlp` return an explicit unmigrated notice.
+- **Downloads**: [GitHub Release `v0.4.0`](https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0) (`setup`: `63,175,643 B`, `portable`: `63,136,729 B`, plus `SHA256SUMS.txt`). Windows binaries are **unsigned** (SmartScreen warning expected). GUI drag-and-drop, file pickers, `oc_invoke` IPC, live WebView2 rendering, `setup.exe` install/uninstall, and `portable.exe` extraction launch are not yet runtime-verified.
+- **Android**: UniFFI bindings (`crates/openconverter-uniffi`), generated Kotlin bindings, and optional adapters are checked in while preserving Compose UI and the default registry. No `.so` or APK was built or verified (build host lacked JDK/NDK), so no Android APK ships in `v0.4.0`.
+- **Privacy & scope**: Decryption and muxing run locally with no OpenConverter backend server and no credential or audio uploads. Network access is limited to lyrics/cover lookup or direct platform ekey queries for `musicex`. Only for audio content you are authorized to access; does not bypass paid, VIP, region, or DRM restrictions.
+- **License**: See [`LICENSE`](LICENSE) (Apache License 2.0). Older Electron/Android documentation remains in [`README_EN.md`](README_EN.md).
