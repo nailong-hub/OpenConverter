@@ -33,8 +33,8 @@
 <summary>限制与构建说明</summary>
 
 - **Windows**：未代码签名（SmartScreen 提示时请核对 SHA-256）；安装/卸载、便携版自解压与原生拖拽尚未实测。
-- **Linux**：`.deb` 自动依赖 `ffmpeg`；`.AppImage` 需系统已装 `ffmpeg`。CI（`ubuntu-22.04`）已通过 `openconverter-core` 默认 `15/15`、离线 `9/9` 单测及合成 `sample.ncm → FLAC` 冒烟；桌面 GUI 启动与实际运行未实测。
+- **Linux**：`.deb` 自动依赖 `ffmpeg`；`.AppImage` 需系统已装 `ffmpeg`。已在 Debian 12（`bookworm` x86_64，无头 Xvfb）实测 `.deb` 安装与 `.deb`/`.AppImage` 启动渲染（`1100×720`）；`openconverter-core` 原生 `cargo test` 默认 `15/15`、离线 `9/9`；真实 `.ncm` 转 FLAC 与 Windows 基准一致（`36,655,456 B`，`STREAMINFO MD5 = 1b0d3ec9d069a8c55dbadbf3c82a26db`，标签/封面/歌词齐全）。`.mflac`/`.kgg` 因 Linux 无 Windows QQ 进程会话与 `KGMusicV3.db` 自动扫描，需另行提供密钥，未能实测自动解密；GUI 交互点击/拖拽未测。
 - **范围与合规**：`.kwm`、`.kgm`、`.uc` 与 `yt-dlp` 暂未迁入 Tauri `v0.4.0`；不上传音频至任何自建服务器，仅限处理用户有权访问的内容，不绕过付费或 DRM。
-- **构建**：`crates/openconverter-core`（`cargo test --locked` / `--no-default-features`）、`src-tauri`（`npx @tauri-apps/cli@2 build` + `tauri.linux.conf.json` / `tauri.windows.conf.json`）。Android UniFFI 绑定已入库，本机无 JDK/NDK 未编译 APK。
+- **构建**：`crates/openconverter-core`（`cargo test --locked` / `--no-default-features`）、`src-tauri`（`npx @tauri-apps/cli@2 build` + `tauri.linux.conf.json` / `tauri.windows.conf.json`）。Android UniFFI 绑定已入库；CI（`android-rust-uniffi`）已通过 `arm64-v8a` / `x86_64` `.so` 交叉编译、JVM 单测与 debug APK 构建。
 
 </details>

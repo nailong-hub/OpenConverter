@@ -35,7 +35,7 @@ English | [简体中文](./README.md)
 <summary>Limits and build notes</summary>
 
 - **Windows**: Unsigned (verify SHA-256 if SmartScreen warns); installer/uninstaller, portable self-extraction, and native drag-and-drop are not yet tested.
-- **Linux**: `.deb` depends on `ffmpeg`; `.AppImage` requires system `ffmpeg`. CI (`ubuntu-22.04`) passed `openconverter-core` default (`15/15`), offline (`9/9`), and synthetic `sample.ncm → FLAC` smoke checks; desktop GUI launch and real-machine decoding are not yet verified.
+- **Linux**: `.deb` depends on `ffmpeg`; `.AppImage` requires system `ffmpeg`. Verified on Debian 12 (`bookworm` x86_64, headless Xvfb): `.deb` install and `.deb`/`.AppImage` GUI launch (`1100×720`), native `openconverter-core` `cargo test` (`15/15` default, `9/9` offline), and real `.ncm → FLAC` matching Windows baseline (`36,655,456 B`, `STREAMINFO MD5 = 1b0d3ec9d069a8c55dbadbf3c82a26db`, tags/cover/lyrics kept). Real `.mflac`/`.kgg` auto-detection is Windows-only (no QQ process-memory session or `KGMusicV3.db` on Linux); interactive GUI clicks/drag-and-drop are untested.
 - **Scope & compliance**: `.kwm`, `.kgm`, `.uc`, and `yt-dlp` are not yet ported into Tauri `v0.4.0`. Audio is never uploaded to any server of ours; only process content you have rights to access, without bypassing paywalls or DRM.
 - **Build**: `crates/openconverter-core` (`cargo test --locked` / `--no-default-features`), `src-tauri` (`npx @tauri-apps/cli@2 build` with `tauri.linux.conf.json` / `tauri.windows.conf.json`). Android UniFFI bindings are checked in; APK builds are run via CI (`android-rust-uniffi`).
 
