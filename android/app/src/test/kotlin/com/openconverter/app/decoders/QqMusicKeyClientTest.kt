@@ -127,4 +127,39 @@ class QqMusicKeyClientTest {
             rejectClient.resolveEkey(MusicexMeta("s", "f", "f.mflac"))
         }
     }
+
+    @Test
+    fun pending_cookie_ingest_saves_redacts_status_and_deletes_file() {
+        val dir = java.io.File.createTempFile("oc-pending-test-", "").apply {
+            delete()
+            mkdirs()
+        }
+        try {
+            val store = FakeCredentialStore()
+            assertFalse(QqCookiePendingIngest.ingestIfPresent(dir, store))
+
+            val pending = java.io.File(dir, QqCookiePendingIngest.PENDING_FILE_NAME)
+            val secretToken = "SYNTH_SECRET_TOKEN_XYZ"
+            pending.writeText("""{"cookie":"qqmusic_uin=123456; qqmusic_key=$secretToken","guid":"g9","uin":"123456"}""")
+            assertTrue(QqCookiePendingIngest.ingestIfPresent(dir, store))
+            assertFalse("pending file must be deleted", pending.exists())
+            assertEquals("123456", store.loadCredentials()?.uin)
+            assertEquals("g9", store.loadCredentials()?.guid)
+
+            val statusText = java.io.File(dir, QqCookiePendingIngest.STATUS_FILE_NAME).readText()
+            assertFalse("status must never leak cookie token", statusText.contains(secretToken))
+            assertFalse("status must never leak uin", statusText.contains("123456"))
+            val statusJson = JSONObject(statusText)
+            assertTrue(statusJson.getBoolean("ok"))
+            assertTrue(statusJson.getBoolean("hasUin"))
+            assertTrue(statusJson.getBoolean("hasGuid"))
+
+            pending.writeText("{not-json")
+            assertFalse(QqCookiePendingIngest.ingestIfPresent(dir, store))
+            assertFalse("invalid pending file must still be deleted", pending.exists())
+            assertFalse(JSONObject(java.io.File(dir, QqCookiePendingIngest.STATUS_FILE_NAME).readText()).getBoolean("ok"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
