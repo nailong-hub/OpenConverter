@@ -106,6 +106,7 @@
   });
   cta.addEventListener('pointerleave', () => { cta.style.transform = ''; });
 
+  const audio = $('#audio');
   // The format flips quietly; changing a format never starts audio.
   const rotator = $('#formatRotator');
   let formatIndex = 0, flipTimer, rotateTimer, heroVisible = true;
@@ -119,7 +120,7 @@
   }
   function rotate() {
     clearInterval(rotateTimer);
-    if (motion.matches || document.hidden || !heroVisible || rotator.matches(':focus-visible')) return;
+    if (motion.matches || document.hidden || !heroVisible || !audio.paused || rotator.matches(':focus-visible')) return;
     rotateTimer = setInterval(() => showFormat((formatIndex + 1) % tracks.length), 4000);
   }
   rotator.addEventListener('click', () => { showFormat((formatIndex + 1) % tracks.length); rotate(); });
@@ -152,7 +153,7 @@
     }
   }
   const trackWave = $('#trackWave'), wave = $('#waveCanvas');
-  const audio = $('#audio'), slider = $('#seek'), play = $('#playTrack'), deck = $('#deck');
+  const slider = $('#seek'), play = $('#playTrack'), deck = $('#deck');
   let trackIndex = 0, playerHover = -1, playerFrame = 0, playerVersion = 0;
   audio.volume = .58;
   function drawTrack(now = 0) {
@@ -171,6 +172,7 @@
     for (const button of [play, $('#platter')]) { button.ariaLabel = label; button.setAttribute('aria-pressed', String(playing)); }
     deck.classList.toggle('is-playing', playing);
     icon(play, playing ? 'pause' : 'play');
+    rotate();
     drawTrack();
   }
   async function startTrack() {
@@ -250,7 +252,7 @@
   function drawDemo(now = 0) {
     cancelAnimationFrame(waveFrame);
     const manual = motion.matches && animating;
-    spectrum(wave, demoIndex, phase === 'idle' ? .23 : progress / 100, now, manual ? .5 : waveHover, animating, false);
+    spectrum(wave, demoIndex, phase === 'idle' ? 0 : progress / 100, now, manual ? .5 : waveHover, animating, false);
     if (animating && !motion.matches && inView && !document.hidden) waveFrame = requestAnimationFrame(drawDemo);
   }
   function tick(now) {
@@ -270,6 +272,8 @@
     phase = 'running'; animating = false;
     drop.classList.remove('is-done');
     all('.chip').forEach(chip => chip.setAttribute('aria-pressed', String(!name && +chip.dataset.track === index)));
+    showFormat(index);
+    rotate();
     setProgress(0); renderDemo(); updateWaveButton(); drawDemo();
     demoStart = performance.now() + (fromList && !motion.matches ? 380 : 0);
     demoFrame = requestAnimationFrame(tick);
