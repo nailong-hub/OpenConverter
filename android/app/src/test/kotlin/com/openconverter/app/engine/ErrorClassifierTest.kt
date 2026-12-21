@@ -16,6 +16,7 @@ class ErrorClassifierTest {
             "No embedded key found" to ErrorClassifier.MISSING_EMBEDDED_KEY,
             "no decoder for .xyz" to ErrorClassifier.UNSUPPORTED_FORMAT,
             "KWM: bad magic at offset 0" to ErrorClassifier.CORRUPT_FILE,
+            "KGG magic is invalid" to ErrorClassifier.CORRUPT_FILE,
             "QMCv2 decryption failed: decrypted data is not a recognized audio stream" to ErrorClassifier.CORRUPT_FILE,
             "connect timeout" to ErrorClassifier.NETWORK_ERROR,
             "ffmpeg rc=1\nError opening input" to ErrorClassifier.FFMPEG_ERROR,

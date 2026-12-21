@@ -112,7 +112,7 @@ object ErrorClassifier {
 
         // Corrupt / invalid / truncated / key mismatch
         if (
-            lower.contains("bad magic") || lower.contains("invalid magic") ||
+            lower.contains("bad magic") || lower.contains("invalid magic") || lower.contains("magic is invalid") ||
             lower.contains("truncated") || lower.contains("too small") || lower.contains("too short") ||
             lower.contains("empty input") || raw.contains("文件为空") ||
             lower.contains("header length is invalid") || lower.contains("zero check failed") ||

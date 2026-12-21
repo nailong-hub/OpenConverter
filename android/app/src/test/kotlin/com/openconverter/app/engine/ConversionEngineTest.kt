@@ -102,7 +102,7 @@ class ConversionEngineTest {
             ),
         ).single()
 
-        assertEquals("bad KGG", result.error)
+        assertEquals(ErrorClassifier.classifyMessage("bad KGG").message, result.error)
         assertTrue("partial decrypted cache must be cleaned", "/cache/in_0_dec" in fs.cleanups)
     }
 
@@ -252,7 +252,7 @@ class ConversionEngineTest {
         assertEquals(2, results.size)
         assertNull(results[0].error)
         assertNotNull(results[1].error)
-        assertTrue(results[1].error!!.contains("boom"))
+        assertEquals(ErrorClassifier.classifyMessage("boom").message, results[1].error)
         // First file must have written; second must not.
         assertEquals(1, fs.writes.size)
     }
@@ -682,13 +682,12 @@ class ConversionEngineTest {
             },
         )
         val decoder = fakeStreamingDecoder(FLAC, "flac")
-        val resolver = LyricResolverPort { "[00:00.00]Fresh Lyrics" }
         val engine = ConversionEngine(
             DecoderRegistry(listOf(decoder)),
             ffmpeg,
             fs,
             RecordingProgressSink(),
-            lyricResolver = resolver,
+            multiSourceLyrics = { _, _, _, _ -> "[00:00.00]Fresh Lyrics" },
         )
         val res = engine.convertAll(
             ConversionRequest(listOf("uri:kgg"), listOf("song.kgg"), "flac", "tree:out", null, PLAIN_EXTS),

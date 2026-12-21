@@ -41,14 +41,16 @@ echo "Building Android shared libraries (arm64-v8a, x86_64)..."
 )
 
 echo "Generating Kotlin UniFFI bindings from arm64-v8a library..."
-cargo run \
-  --manifest-path "$CRATE_DIR/Cargo.toml" \
-  --features bindgen \
-  --bin uniffi-bindgen \
-  -- generate \
-  --library "$JNILIBS_DIR/arm64-v8a/libopenconverter_uniffi.so" \
-  --language kotlin \
-  --out-dir "$KOTLIN_OUT_DIR"
+(
+  cd "$CRATE_DIR"
+  cargo run \
+    --features bindgen \
+    --bin uniffi-bindgen \
+    -- generate \
+    --library "$JNILIBS_DIR/arm64-v8a/libopenconverter_uniffi.so" \
+    --language kotlin \
+    --out-dir "$KOTLIN_OUT_DIR"
+)
 
 echo "Done:"
 ls -lh "$JNILIBS_DIR"/arm64-v8a/libopenconverter_uniffi.so "$JNILIBS_DIR"/x86_64/libopenconverter_uniffi.so
