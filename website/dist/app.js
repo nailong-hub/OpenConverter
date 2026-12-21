@@ -6,77 +6,77 @@
 
   const I18N = {
     zh: {
-      'doc.title': 'OpenConverter — 本地无损音频转换工具',
-      'nav.platforms': '支持平台',
-      'nav.demo': '交互演示',
-      'nav.how': '工作原理',
+      'doc.title': 'OpenConverter — 本地无损音频转换',
+      'nav.platforms': '平台',
+      'nav.demo': '演示',
+      'nav.how': '流程',
       'nav.download': '下载',
-      'nav.faq': '常见问题',
-      'hero.badge': '<span class="dot" aria-hidden="true"></span><span class="mono">v0.4.0</span> · Windows x64 预览版',
-      'hero.srTitle': '本地无损还原 .ncm、.mflac、.kgg 为 FLAC',
-      'hero.title': '把已下载音频<br>还原为纯净无损。',
-      'hero.sub': '保留标签、封面与歌词，离线与本机会话直连处理、不上传音频。<br>由 Rust 核心与 Tauri 2 驱动，Windows 包体约 63&nbsp;MB。',
-      'hero.ctaSetup': '下载 Windows 安装包',
+      'nav.faq': 'FAQ',
+      'hero.badge': '<span class="dot" aria-hidden="true"></span><span class="mono">v0.4.0</span> · Windows x64',
+      'hero.lead': '把',
+      'hero.tail': '还原为无损 <span class="accent">FLAC</span>',
+      'hero.sub': '离线或本机会话直连，保留标签、封面与歌词。',
+      'hero.ctaSetup': '下载安装版',
       'hero.ctaPortable': 'Portable 单文件',
-      'hero.caption': '本机 Tauri v0.4.0（win32/x64）实拍：FLAC 选中，.ncm 与 .kgg 两首实转完成（QQ 音乐未运行时 .mflac 按设计提示登录；输出路径用户名已脱敏）。',
-      'stats.samples': '三平台真实样本回归，PCM 与 STREAMINFO_MD5 全量匹配',
-      'stats.size': 'NSIS 安装包 60.25 MiB，较 Electron v0.3.12 缩减约 54%',
-      'stats.upload': '上传音频、Cookie 或密钥至任何自建转换服务器',
-      'platforms.eyebrow': '01 · Verified Formats',
-      'platforms.title': '仅保障实测通过的 3 个平台',
-      'platforms.desc': '以下格式均已通过 Rust 核心回归与 ffmpeg 全曲解码（stderr 0 报错），输出带标签、封面与歌词的 FLAC。',
+      'hero.caption': 'Tauri v0.4.0 · Windows x64 实拍',
+      'stats.samples': '三平台样本实测',
+      'stats.size': 'Windows 安装包',
+      'stats.upload': '音频上传',
+      'platforms.eyebrow': '01 · 支持平台',
+      'platforms.title': '三个实测平台',
+      'platforms.desc': '输出带标签、封面与歌词的 FLAC。',
       'platforms.ncmTitle': '网易云音乐',
-      'platforms.ncmDesc': '离线解析内嵌 AES / RC4 密钥，保留封面与标题/艺人/专辑标签，同步生成外挂 .lrc 并写入内嵌歌词，无需登录。',
-      'platforms.ncmCount': '1 / 1 实测',
+      'platforms.ncmDesc': '离线解析内嵌密钥，无需登录。',
       'platforms.qqTitle': 'QQ 音乐',
-      'platforms.qqDesc': '自动检测运行且已登录的本机会话，直连平台获取单曲 ekey 并缓存；修复 0x7fff 偏移回绕并恢复尾部 FLAC CRC-16 末字节，7 首输出字节数与 Electron 版一致。',
-      'platforms.qqCount': '7 / 7 实测',
+      'platforms.qqDesc': '识别本机登录态，直连取单曲 key。',
       'platforms.kgTitle': '酷狗音乐',
-      'platforms.kgDesc': '自动扫描本机 KGMusicV3.db（缺密钥时按需重扫），经 TEA 解包与 QMC2 解密并剥离 15 字节尾部标记，3 首输出字节数与 Electron 版一致；v7 格式给出 Issue #6 提示。',
-      'platforms.kgCount': '3 / 3 实测',
-      'platforms.note': '其他格式（<span class="mono">.kwm</span>、<span class="mono">.kgm</span>、<span class="mono">.uc</span>）以及链接解析 / <span class="mono">yt-dlp</span> 在 Tauri <span class="mono">v0.4.0</span> 中暂未迁移，不在本版保障范围内。',
-      'demo.eyebrow': '02 · Interactive Demo',
-      'demo.title': '预览转换与波形反馈',
-      'demo.desc': '拖入任意文件或点选下方示例格式体验流程动画。纯前端状态模拟，不读取、不上传、不处理真实音频。',
-      'demo.badge': 'SIMULATION · 前端演示模拟',
-      'demo.prompt': '拖入任意文件，或点击示例文件开始模拟转换',
-      'demo.idle': '等待选择示例文件…',
-      'demo.play': '播放波形演示',
-      'demo.pause': '暂停波形演示',
-      'demo.waveHint': '移动指针划过波形可实时起伏高亮 · 静默视觉动画',
-      'how.eyebrow': '03 · Pipeline',
-      'how.title': '解密、校验与封装，全部在本机完成',
-      'how.desc': '随包附带 ffmpeg.exe、ffprobe.exe 与 WebView2Loader.dll，运行时不依赖系统环境变量。',
-      'how.s1Title': '本地识别与密钥定位',
-      'how.s1Desc': '读取文件头尾识别封装结构：内嵌密钥离线解析；酷狗 v5 扫描本机密钥库；QQ musicex 优先读缓存或通过本机会话直连官方接口取单曲 ekey。',
-      'how.s2Title': 'Rust 核心解密与校验',
-      'how.s2Desc': '统一在 Rust 核心执行 AES / RC4 / TEA / QMC2 解密，正确处理偏移回绕与固定尾部标记，输出后经 ffmpeg 全曲校验。',
-      'how.s3Title': '无损封装元数据',
-      'how.s3Desc': '经 ffprobe 保留原始标签并与内嵌/在线信息合并，不覆盖原有字段；写入封面与内嵌歌词，并输出同名 .lrc 文件。',
-      'dl.eyebrow': '04 · Download',
+      'platforms.kgDesc': '自动扫描本机 KGMusicV3.db。',
+      'platforms.note': '其他格式（<span class="mono">.kwm</span>、<span class="mono">.kgm</span>、<span class="mono">.uc</span>）与 <span class="mono">yt-dlp</span> 暂未迁入 <span class="mono">v0.4.0</span>。',
+      'demo.eyebrow': '02 · 交互演示',
+      'demo.title': '转换与波形预览',
+      'demo.desc': '纯前端模拟，不读取或上传任何文件。',
+      'demo.badge': 'SIMULATION',
+      'demo.prompt': '拖入文件或点选示例',
+      'demo.idle': '等待选择示例…',
+      'demo.running': '正在模拟解密',
+      'demo.donePrefix': '模拟完成 →',
+      'demo.play': '播放波形',
+      'demo.pause': '暂停波形',
+      'demo.waveHint': '划过波形高亮 · 静默演示',
+      'how.eyebrow': '03 · 工作原理',
+      'how.title': '全程本机完成',
+      'how.desc': '随包附带 ffmpeg，零外部依赖。',
+      'how.s1Title': '识别与取钥',
+      'how.s1Desc': '离线解析密钥，或经本机会话 / 密钥库定位。',
+      'how.s2Title': '解密与校验',
+      'how.s2Desc': '核心解密后经 ffmpeg 全曲校验。',
+      'how.s3Title': '封装元数据',
+      'how.s3Desc': '保留标签、封面与同名 .lrc 歌词。',
+      'dl.eyebrow': '04 · 下载',
       'dl.title': 'Windows x64 预览版',
-      'dl.desc': '直连 GitHub Release <span class="mono">v0.4.0</span> 官方资产，字节数与 SHA-256 均已实下核对。',
+      'dl.desc': 'GitHub Release <span class="mono">v0.4.0</span> 官方直链。',
       'dl.setupKind': 'NSIS 安装包',
       'dl.portableKind': 'Portable 单文件',
-      'dl.toggleHash': '查看 SHA-256 校验值',
-      'dl.copy': '复制 SHA-256',
-      'dl.copyCmd': '复制命令',
-      'dl.copiedBtn': '✓ 已复制',
-      'dl.btnSetup': '下载安装包',
-      'dl.btnPortable': '下载 Portable',
-      'dl.releaseLink': 'Release v0.4.0 说明',
-      'dl.caveatBody': '验证边界：Windows 二进制未代码签名；原生文件拖拽、系统文件选择器、setup.exe 安装/卸载与 portable.exe 自解压启动尚未实测。本版仅提供 Windows x64（gnullvm），不含 Android APK、macOS 或 Linux 包。三平台转换数据基于 openconverter-core CLI 与随包 ffmpeg / ffprobe。',
-      'faq.title': '常见问题',
-      'faq.q1': 'Windows 弹出 SmartScreen 未知发布者提示怎么办？',
-      'faq.a1': 'v0.4.0 可执行文件尚未代码签名，因此可能触发 SmartScreen 提示。下载后请先核对上方 SHA-256 或官方 Release 中的 SHA256SUMS.txt，确认来源无误后再决定是否运行。',
-      'faq.q2': '会上传我的音频、Cookie 或密钥吗？',
-      'faq.a2': '不会。解密与转码全部在本机完成，无自建转换服务器，不收集或上传凭据与音频。仅在补全歌词/封面或为 QQ musicex 曲目直连对应平台取单曲 ekey 时才会发起网络请求。',
-      'faq.q3': '为什么本版本没有附带 Android APK？',
-      'faq.a3': '仓库已接入面向 .ncm、.mflac / musicex 与 .kgg v5 的 Rust UniFFI 绑定与可选 Kotlin 适配器，但构建机缺乏 JDK 与 Android NDK，尚未编译动态库或 APK，因此 v0.4.0 不附带 Android APK。',
-      'faq.q4': '其他加密格式和链接解析可用吗？',
-      'faq.a4': '在 Tauri v0.4.0 中暂不保证。.kwm、.kgm、.uc 与链接解析 / yt-dlp 尚未迁入 Rust 核心，界面仅提示未迁移。本版仅保障网易云 .ncm、QQ 音乐 .mflac / musicex 与酷狗 .kgg v5。',
-      'footer.compliance': '仅限处理用户有权访问的音频内容，不绕过付费、会员、地区或 DRM 限制。',
-      'toast.copied': '已复制到剪贴板',
+      'dl.toggleHash': 'SHA-256',
+      'dl.copy': '复制',
+      'dl.copyCmd': '复制',
+      'dl.copiedBtn': '已复制',
+      'dl.btnSetup': '下载',
+      'dl.btnPortable': '下载',
+      'dl.releaseLink': 'Release v0.4.0',
+      'faq.eyebrow': '05 · 常见问题',
+      'faq.title': 'FAQ',
+      'faq.q1': 'SmartScreen 提示未知发布者怎么办？',
+      'faq.a1': 'v0.4.0 未代码签名，核对上方 SHA-256 或官方 SHA256SUMS.txt 后再决定运行。',
+      'faq.q2': '会上传音频或凭据吗？',
+      'faq.a2': '不会。无自建服务器，仅补全歌词/封面或取 QQ 单曲 ekey 时直连对应平台。',
+      'faq.q3': '有哪些已知限制或未测项？',
+      'faq.a3': '仅含 Windows x64（无 Android APK、macOS 或 Linux）；原生拖拽、安装卸载及 .kwm/.kgm/.uc/yt-dlp 尚未实测或迁入。',
+      'faq.q4': '使用什么协议？',
+      'faq.a4': 'MIT + NO CLAUDE License（MITNC-1.0，源码可用，非 Apache-2.0），全文见 GitHub 仓库 LICENSE。',
+      'footer.compliance': '仅限处理有权访问的内容，不绕过付费或 DRM。',
+      'footer.release': 'Release v0.4.0',
+      'toast.copied': '已复制',
       'toast.copyFailed': '复制失败，请手动复制',
     },
     en: {
@@ -86,76 +86,79 @@
       'nav.how': 'Pipeline',
       'nav.download': 'Download',
       'nav.faq': 'FAQ',
-      'hero.badge': '<span class="dot" aria-hidden="true"></span><span class="mono">v0.4.0</span> · Windows x64 Preview',
-      'hero.srTitle': 'Restore .ncm, .mflac, and .kgg to lossless FLAC locally',
-      'hero.title': 'Restore your downloaded audio to pure FLAC.',
-      'hero.sub': 'Preserves tags, cover art, and lyrics locally with zero audio uploads.<br>Powered by a Rust core and Tauri 2 in a ~63 MB Windows build.',
+      'hero.badge': '<span class="dot" aria-hidden="true"></span><span class="mono">v0.4.0</span> · Windows x64',
+      'hero.lead': 'Restore',
+      'hero.tail': 'to lossless <span class="accent">FLAC</span>',
+      'hero.sub': 'Decrypt offline or via local session, keeping tags, cover art, and lyrics.',
       'hero.ctaSetup': 'Download Installer',
       'hero.ctaPortable': 'Portable EXE',
-      'hero.caption': 'Live Tauri v0.4.0 (win32/x64) capture: FLAC selected with .ncm and .kgg converted (QQ Music closed, so .mflac prompts to sign in; username masked).',
-      'stats.samples': 'Real samples verified with exact PCM and STREAMINFO_MD5 match',
-      'stats.size': 'NSIS installer (60.25 MiB), ~54% smaller than Electron v0.3.12',
-      'stats.upload': 'Audio, cookies, or keys uploaded to any OpenConverter server',
-      'platforms.eyebrow': '01 · Verified Formats',
-      'platforms.title': 'Three verified platforms only',
-      'platforms.desc': 'Every format below passed Rust core regression and full ffmpeg decode (0 stderr lines), outputting FLAC with metadata, cover art, and lyrics.',
+      'hero.caption': 'Live Tauri v0.4.0 · Windows x64 capture',
+      'stats.samples': 'Samples verified',
+      'stats.size': 'Windows installer',
+      'stats.upload': 'Audio uploaded',
+      'platforms.eyebrow': '01 · Formats',
+      'platforms.title': 'Three verified platforms',
+      'platforms.desc': 'Outputs FLAC with tags, cover art, and lyrics.',
       'platforms.ncmTitle': 'NetEase Cloud Music',
-      'platforms.ncmDesc': 'Offline AES / RC4 decryption with embedded cover and title/artist/album tags, writing sidecar .lrc and embedded lyrics with no login required.',
-      'platforms.ncmCount': '1 / 1 verified',
+      'platforms.ncmDesc': 'Offline embedded key, no login required.',
       'platforms.qqTitle': 'QQ Music',
-      'platforms.qqDesc': 'Detects a signed-in local QQ Music session to fetch per-track ekeys directly and cache them; fixes the 0x7fff wrap and restores the final FLAC CRC-16 byte, matching Electron byte sizes 7/7.',
-      'platforms.qqCount': '7 / 7 verified',
+      'platforms.qqDesc': 'Detects local session to fetch per-track ekey.',
       'platforms.kgTitle': 'Kugou Music',
-      'platforms.kgDesc': 'Auto-scans local KGMusicV3.db on demand, unwraps TEA keys, decrypts QMC2, and strips the 15-byte trailing marker, matching Electron byte sizes 3/3. Reports Issue #6 on v7 files.',
-      'platforms.kgCount': '3 / 3 verified',
-      'platforms.note': 'Other formats (<span class="mono">.kwm</span>, <span class="mono">.kgm</span>, <span class="mono">.uc</span>) and link downloads / <span class="mono">yt-dlp</span> are not yet migrated in Tauri <span class="mono">v0.4.0</span> and are not guaranteed.',
-      'demo.eyebrow': '02 · Interactive Demo',
-      'demo.title': 'Try the conversion & waveform flow',
-      'demo.desc': 'Drop any file or click a sample chip below. Pure frontend state simulation — no real files are read, uploaded, or processed.',
-      'demo.badge': 'SIMULATION · FRONTEND ONLY',
-      'demo.prompt': 'Drop any file or pick a sample chip to run the simulation',
-      'demo.idle': 'Waiting for a sample chip…',
-      'demo.play': 'Play waveform demo',
-      'demo.pause': 'Pause waveform demo',
-      'demo.waveHint': 'Move pointer across bars to react & highlight · silent visual only',
+      'platforms.kgDesc': 'Auto-scans local KGMusicV3.db.',
+      'platforms.note': 'Other formats (<span class="mono">.kwm</span>, <span class="mono">.kgm</span>, <span class="mono">.uc</span>) and <span class="mono">yt-dlp</span> are not in <span class="mono">v0.4.0</span>.',
+      'demo.eyebrow': '02 · Demo',
+      'demo.title': 'Conversion & waveform preview',
+      'demo.desc': 'Frontend simulation — no files are read or uploaded.',
+      'demo.badge': 'SIMULATION',
+      'demo.prompt': 'Drop a file or pick a sample',
+      'demo.idle': 'Waiting for a sample…',
+      'demo.running': 'Simulating decrypt',
+      'demo.donePrefix': 'Simulated →',
+      'demo.play': 'Play wave',
+      'demo.pause': 'Pause wave',
+      'demo.waveHint': 'Hover bars to highlight · silent visual',
       'how.eyebrow': '03 · Pipeline',
-      'how.title': 'Decrypt, verify, and mux on your machine',
-      'how.desc': 'Bundles ffmpeg.exe, ffprobe.exe, and WebView2Loader.dll with no system PATH dependency.',
-      'how.s1Title': 'Local detection & key lookup',
-      'how.s1Desc': 'Reads headers and footers locally: inline keys decrypt offline; Kugou v5 scans the local key DB; QQ musicex uses cache or a signed-in local session directly against the platform API.',
-      'how.s2Title': 'Rust core decrypt & verify',
-      'how.s2Desc': 'Runs AES / RC4 / TEA / QMC2 inside openconverter-core, handles wrap boundaries and trailing markers, and verifies the full FLAC decode via ffmpeg.',
-      'how.s3Title': 'Lossless metadata mux',
-      'how.s3Desc': 'Preserves original tags via ffprobe without wiping existing fields, embeds cover art and lyrics where supported, and writes a sidecar .lrc file.',
+      'how.title': 'Local end-to-end',
+      'how.desc': 'Bundles ffmpeg with zero PATH setup.',
+      'how.s1Title': 'Detect & locate key',
+      'how.s1Desc': 'Reads inline keys or local session / DB.',
+      'how.s2Title': 'Decrypt & verify',
+      'how.s2Desc': 'Decodes locally and checks full stream via ffmpeg.',
+      'how.s3Title': 'Mux metadata',
+      'how.s3Desc': 'Keeps tags, cover art, and sidecar .lrc.',
       'dl.eyebrow': '04 · Download',
       'dl.title': 'Windows x64 Preview',
-      'dl.desc': 'Direct links to official GitHub Release <span class="mono">v0.4.0</span> assets, verified by download size and SHA-256.',
+      'dl.desc': 'Direct links to GitHub Release <span class="mono">v0.4.0</span>.',
       'dl.setupKind': 'NSIS Installer',
-      'dl.portableKind': 'Portable Single EXE',
-      'dl.toggleHash': 'Show SHA-256 checksum',
-      'dl.copy': 'Copy SHA-256',
-      'dl.copyCmd': 'Copy command',
-      'dl.copiedBtn': '✓ Copied',
-      'dl.btnSetup': 'Download Installer',
-      'dl.btnPortable': 'Download Portable',
-      'dl.releaseLink': 'Release v0.4.0 Notes',
-      'dl.caveatBody': 'Verification scope: Windows binaries are unsigned. Native OS drag-and-drop, file pickers, setup.exe install/uninstall, and portable.exe extraction launch are not yet runtime-verified. Ships Windows x64 (gnullvm) only — no Android APK, macOS, or Linux builds. Conversion figures come from openconverter-core CLI + bundled ffmpeg / ffprobe.',
+      'dl.portableKind': 'Portable EXE',
+      'dl.toggleHash': 'SHA-256',
+      'dl.copy': 'Copy',
+      'dl.copyCmd': 'Copy',
+      'dl.copiedBtn': 'Copied',
+      'dl.btnSetup': 'Download',
+      'dl.btnPortable': 'Download',
+      'dl.releaseLink': 'Release v0.4.0',
+      'faq.eyebrow': '05 · FAQ',
       'faq.title': 'FAQ',
-      'faq.q1': 'Why does Windows SmartScreen warn about an unknown publisher?',
-      'faq.a1': 'The v0.4.0 Windows executables are not code-signed, which may trigger SmartScreen. Compare the file against the SHA-256 values above or SHA256SUMS.txt on GitHub before running.',
-      'faq.q2': 'Does it upload my audio, cookies, or keys?',
-      'faq.a2': 'No. Decryption and transcoding run locally with no OpenConverter backend server and no credential collection. Network requests occur only for lyrics/cover lookup or direct platform ekey queries on musicex tracks.',
-      'faq.q3': 'Why is there no Android APK in this release?',
-      'faq.a3': 'Rust UniFFI bindings and optional Kotlin adapters for .ncm, .mflac / musicex, and .kgg v5 are checked into the repo, but the build host lacked JDK and Android NDK. No native libraries or APK have been built yet.',
-      'faq.q4': 'Are other encrypted formats or link downloads supported?',
-      'faq.a4': 'Not guaranteed in Tauri v0.4.0. .kwm, .kgm, .uc, and link resolution / yt-dlp are not migrated to the Rust core yet and display an explicit notice. Only NetEase .ncm, QQ Music .mflac / musicex, and Kugou .kgg v5 are verified here.',
-      'footer.compliance': 'Only for audio content you are authorized to access. Does not bypass paid, VIP, region, or DRM restrictions.',
-      'toast.copied': 'Copied to clipboard',
+      'faq.q1': 'Why does SmartScreen warn about an unknown publisher?',
+      'faq.a1': 'v0.4.0 is unsigned. Verify the SHA-256 above or SHA256SUMS.txt before running.',
+      'faq.q2': 'Does it upload audio or credentials?',
+      'faq.a2': 'No. No OpenConverter server; network calls only hit platforms for lyrics/cover or QQ ekey.',
+      'faq.q3': 'What are the known limits or untested items?',
+      'faq.a3': 'Windows x64 only (no Android APK, macOS, or Linux); native drag-drop, installer, and .kwm/.kgm/.uc/yt-dlp are unverified or unmigrated.',
+      'faq.q4': 'Which license applies?',
+      'faq.a4': 'MIT + NO CLAUDE License (MITNC-1.0, source-available, not Apache-2.0). See LICENSE on GitHub.',
+      'footer.compliance': 'Authorized audio only. Does not bypass paywalls or DRM.',
+      'footer.release': 'Release v0.4.0',
+      'toast.copied': 'Copied',
       'toast.copyFailed': 'Copy failed — select manually',
     },
   };
 
   let lang = 'zh';
+  let demoState = 'idle'; // idle | running | done
+  let demoOutputName = '';
+  let wavePlaying = false;
   const toastEl = document.getElementById('toast');
   const mainScope = document.querySelector('.i18n-scope');
   let toastTimer = null;
@@ -166,6 +169,19 @@
     toastEl.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1800);
+  }
+
+  function updateDemoLabel() {
+    const stageEl = document.getElementById('demoStageText');
+    if (!stageEl) return;
+    const dict = I18N[lang];
+    if (demoState === 'done' && demoOutputName) {
+      stageEl.textContent = `${dict['demo.donePrefix']} ${demoOutputName}`;
+    } else if (demoState === 'running' && demoOutputName) {
+      stageEl.textContent = `${dict['demo.running']} ${demoOutputName}…`;
+    } else {
+      stageEl.textContent = dict['demo.idle'];
+    }
   }
 
   function applyLang(next) {
@@ -184,9 +200,12 @@
         el.classList.toggle('active', el.getAttribute('data-lang-opt') === lang);
       });
       const playLabel = document.getElementById('waveBtnLabel');
-      if (playLabel) {
-        playLabel.textContent = wavePlaying ? dict['demo.pause'] : dict['demo.play'];
-      }
+      if (playLabel) playLabel.textContent = wavePlaying ? dict['demo.pause'] : dict['demo.play'];
+      const rot = document.getElementById('formatRotator');
+      if (rot) rot.setAttribute('aria-label', lang === 'en' ? 'Click to switch format' : '点击切换格式');
+      const toggle = document.getElementById('langToggle');
+      if (toggle) toggle.setAttribute('aria-label', lang === 'en' ? 'Switch language' : '切换语言');
+      updateDemoLabel();
       if (mainScope) mainScope.classList.remove('is-switching');
     };
     if (reducedMotion || !mainScope) {
@@ -201,7 +220,7 @@
     applyLang(lang === 'zh' ? 'en' : 'zh');
   });
 
-  // h) Scroll progress hairline + nav scroll-spy + pipeline sequential lighting
+  // h) Scroll progress hairline + nav scroll-spy + sequential pipeline lighting
   const progressBar = document.getElementById('scrollProgress');
   const navLinks = [...document.querySelectorAll('.nav a[href^="#"]')];
   const sections = navLinks.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
@@ -213,22 +232,19 @@
     const doc = document.documentElement;
     const max = Math.max(1, doc.scrollHeight - window.innerHeight);
     const ratio = Math.min(1, Math.max(0, window.scrollY / max));
-    if (progressBar) {
-      progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
-    }
+    if (progressBar) progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
 
-    const probeY = window.innerHeight * 0.34;
+    const probeY = window.innerHeight * 0.35;
     let activeId = sections[0]?.id || '';
     for (const sec of sections) {
-      const rect = sec.getBoundingClientRect();
-      if (rect.top <= probeY) activeId = sec.id;
+      if (sec.getBoundingClientRect().top <= probeY) activeId = sec.id;
     }
     navLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${activeId}`));
 
     const pipe = document.getElementById('pipelineSteps');
     if (pipe && stepItems.length) {
       const rect = pipe.getBoundingClientRect();
-      const progress = Math.min(1, Math.max(0, (window.innerHeight * 0.78 - rect.top) / (rect.height + window.innerHeight * 0.25)));
+      const progress = Math.min(1, Math.max(0, (window.innerHeight * 0.82 - rect.top) / (rect.height + window.innerHeight * 0.22)));
       const litCount = reducedMotion ? 3 : Math.min(3, Math.floor(progress * 3.4));
       stepItems.forEach((el, idx) => el.classList.toggle('is-lit', idx < Math.max(1, litCount)));
     }
@@ -242,7 +258,7 @@
   }, { passive: true });
   onScrollFrame();
 
-  // a) Hero format rotator (decode/flip style)
+  // a) Inline baseline format rotator
   const formats = ['.ncm', '.mflac', '.kgg'];
   const rotator = document.getElementById('formatRotator');
   let fmtIdx = 0;
@@ -263,118 +279,103 @@
     }, 150);
   }
 
-  function startRotator() {
-    if (reducedMotion || !rotator) return;
-    clearInterval(fmtTimer);
-    fmtTimer = setInterval(() => setFormat(fmtIdx + 1), 2800);
-  }
-
   if (rotator) {
     rotator.addEventListener('click', () => {
       setFormat(fmtIdx + 1);
-      startRotator();
+      clearInterval(fmtTimer);
+      if (!reducedMotion) fmtTimer = setInterval(() => setFormat(fmtIdx + 1), 2600);
     });
-    rotator.addEventListener('mouseenter', () => clearInterval(fmtTimer));
-    rotator.addEventListener('mouseleave', startRotator);
-    startRotator();
+    if (!reducedMotion) fmtTimer = setInterval(() => setFormat(fmtIdx + 1), 2600);
   }
 
-  // g) Magnetic primary CTA
-  const magBtn = document.getElementById('primaryCta');
-  if (magBtn && !reducedMotion && window.matchMedia('(pointer: fine)').matches) {
-    magBtn.addEventListener('pointermove', (e) => {
-      const r = magBtn.getBoundingClientRect();
-      const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-      const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      magBtn.style.transform = `translate(${(dx * 5).toFixed(1)}px, ${(dy * 3).toFixed(1)}px)`;
-    });
-    magBtn.addEventListener('pointerleave', () => {
-      magBtn.style.transform = '';
-    });
+  // f) Reveal observer + metrics count-up
+  const reveals = document.querySelectorAll('[data-reveal]');
+  if ('IntersectionObserver' in window && !reducedMotion) {
+    const revObs = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('is-visible');
+          revObs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.14 });
+    reveals.forEach((el) => revObs.observe(el));
+  } else {
+    reveals.forEach((el) => el.classList.add('is-visible'));
   }
 
-  // e) Spotlight hover cursor tracking on ledger + download rows
+  const countNums = document.querySelectorAll('.count-num');
+  if (countNums.length && 'IntersectionObserver' in window && !reducedMotion) {
+    const countObs = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        const el = e.target;
+        countObs.unobserve(el);
+        const target = parseInt(el.getAttribute('data-target') || '0', 10);
+        if (target === 0) {
+          el.textContent = '0';
+          return;
+        }
+        const start = performance.now();
+        const dur = 520;
+        const tick = (now) => {
+          const t = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = String(Math.round(target * eased));
+          if (t < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    }, { threshold: 0.4 });
+    countNums.forEach((el) => countObs.observe(el));
+  }
+
+  // e) Spotlight pointer tracking on platform rows
   document.querySelectorAll('.spotlight').forEach((row) => {
     row.addEventListener('pointermove', (e) => {
       const r = row.getBoundingClientRect();
-      row.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(0)}px`);
-      row.style.setProperty('--my', `${(e.clientY - r.top).toFixed(0)}px`);
+      row.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`);
+      row.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`);
     });
   });
 
-  // f) Reveal observer + metrics count-up
-  const revealEls = [...document.querySelectorAll('[data-reveal]')];
-  let counted = false;
-
-  function runCountUp() {
-    if (counted) return;
-    counted = true;
-    document.querySelectorAll('.count-num').forEach((el) => {
-      const target = Number(el.getAttribute('data-target') || 0);
-      if (reducedMotion || target === 0) {
-        el.textContent = String(target);
-        return;
-      }
-      const start = performance.now();
-      const dur = 560;
-      const tick = (now) => {
-        const p = Math.min(1, (now - start) / dur);
-        const eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = String(Math.round(target * eased));
-        if (p < 1) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
+  // g) Magnetic primary CTA
+  const mag = document.getElementById('primaryCta');
+  if (mag && !reducedMotion && window.matchMedia('(pointer: fine)').matches) {
+    mag.addEventListener('pointermove', (e) => {
+      const r = mag.getBoundingClientRect();
+      const dx = (e.clientX - (r.left + r.width / 2)) * 0.14;
+      const dy = (e.clientY - (r.top + r.height / 2)) * 0.18;
+      mag.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    });
+    mag.addEventListener('pointerleave', () => {
+      mag.style.transform = '';
     });
   }
 
-  if (reducedMotion || !('IntersectionObserver' in window)) {
-    revealEls.forEach((el) => el.classList.add('is-visible'));
-    runCountUp();
-  } else {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-visible');
-        if (entry.target.closest('.stats-band')) runCountUp();
-        io.unobserve(entry.target);
-      });
-    }, { threshold: 0.14 });
-    revealEls.forEach((el) => io.observe(el));
-  }
-
-  // c) Odometer digits initialization
-  const strips = [...document.querySelectorAll('.odo-strip')];
-  strips.forEach((strip) => {
-    strip.innerHTML = Array.from({ length: 10 }, (_, d) => `<span>${d}</span>`).join('');
-  });
-
-  function setOdometer(value) {
-    const clamped = Math.min(100, Math.max(0, Math.round(value)));
-    const digits = String(clamped).padStart(3, '0').split('');
-    strips.forEach((strip, i) => {
-      const d = Number(digits[i]);
-      strip.style.transform = `translateY(${-d * 10}%)`;
-    });
-  }
-
-  // d) Interactive Waveform Canvas
+  // d) Canvas waveform visualizer (drawn immediately so never empty/black)
   const canvas = document.getElementById('waveCanvas');
   const ctx = canvas ? canvas.getContext('2d') : null;
-  const BARS = 64;
-  const baseHeights = Array.from({ length: BARS }, (_, i) => {
-    const env = Math.sin((i / (BARS - 1)) * Math.PI);
-    return 0.16 + 0.56 * env * (0.55 + 0.45 * Math.abs(Math.sin(i * 0.42 + 0.7)));
+  const barCount = 56;
+  const baseHeights = Array.from({ length: barCount }, (_, i) => {
+    const x = i / (barCount - 1);
+    const env = Math.sin(Math.PI * x);
+    const wave = 0.35 + 0.65 * Math.abs(Math.sin(i * 0.47 + 0.9) * Math.cos(i * 0.19));
+    return Math.max(0.14, env * wave);
   });
-  let wavePlaying = false;
-  let wavePointerX = -1;
+  let hoverNorm = -1;
   let wavePhase = 0;
-  let waveEnergized = false;
+  let waveProgress = 0.0;
+  let waveRaf = null;
+  let lastWaveTs = 0;
+  const accentHex = '#1db954';
 
   function drawWave() {
     if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = canvas.clientWidth || 960;
-    const cssH = canvas.clientHeight || 96;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(240, rect.width || 960);
+    const cssH = Math.max(72, rect.height || 92);
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
@@ -383,139 +384,178 @@
     ctx.clearRect(0, 0, cssW, cssH);
 
     const gap = 4;
-    const barW = Math.max(2, (cssW - gap * (BARS - 1)) / BARS);
+    const barW = Math.max(2, (cssW - gap * (barCount - 1)) / barCount);
     const midY = cssH / 2;
 
-    for (let i = 0; i < BARS; i++) {
+    for (let i = 0; i < barCount; i++) {
+      const norm = i / (barCount - 1);
+      let h = baseHeights[i];
+      if (wavePlaying && !reducedMotion) {
+        h *= 0.68 + 0.46 * Math.sin(wavePhase * 3.1 + i * 0.42);
+      }
+      if (hoverNorm >= 0) {
+        const dist = Math.abs(norm - hoverNorm);
+        const boost = Math.max(0, 1 - dist / 0.16);
+        h = Math.min(1, h + boost * 0.34);
+      }
+      const pxH = Math.max(6, h * (cssH - 12));
       const x = i * (barW + gap);
-      const center = x + barW / 2;
-      let amp = baseHeights[i];
-      if (wavePlaying || waveEnergized) {
-        amp *= 0.72 + 0.36 * Math.sin(wavePhase + i * 0.35);
+      const y = midY - pxH / 2;
+
+      const lit = norm <= waveProgress || (hoverNorm >= 0 && Math.abs(norm - hoverNorm) < 0.08);
+      if (lit) {
+        ctx.fillStyle = accentHex;
+        ctx.globalAlpha = hoverNorm >= 0 && Math.abs(norm - hoverNorm) < 0.08 ? 1 : 0.88;
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.16;
       }
-      let hot = 0;
-      if (wavePointerX >= 0) {
-        const dist = Math.abs(center - wavePointerX);
-        if (dist < 110) {
-          hot = 1 - dist / 110;
-          amp = Math.min(0.96, amp + hot * 0.28);
-        }
-      }
-      const h = Math.max(6, amp * (cssH - 12));
-      ctx.fillStyle = hot > 0.15 || (wavePlaying && (i % 3 === Math.floor(wavePhase * 2) % 3)) || waveEnergized
-        ? `rgba(29, 185, 84, ${(0.5 + hot * 0.5).toFixed(2)})`
-        : 'rgba(255, 255, 255, 0.22)';
-      const r = Math.min(barW / 2, 3);
       ctx.beginPath();
-      ctx.roundRect(x, midY - h / 2, barW, h, r);
+      const r = Math.min(2, barW / 2);
+      if (ctx.roundRect) {
+        ctx.roundRect(x, y, barW, pxH, r);
+      } else {
+        ctx.rect(x, y, barW, pxH);
+      }
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
+  }
 
+  function stepWave(ts) {
+    if (!lastWaveTs) lastWaveTs = ts;
+    const dt = Math.min(0.05, (ts - lastWaveTs) / 1000);
+    lastWaveTs = ts;
+    wavePhase += dt;
+    drawWave();
     if (wavePlaying && !reducedMotion) {
-      wavePhase += 0.09;
-      requestAnimationFrame(drawWave);
+      waveRaf = requestAnimationFrame(stepWave);
+    } else {
+      waveRaf = null;
     }
   }
+
+  function setWavePlaying(next) {
+    wavePlaying = Boolean(next);
+    const btn = document.getElementById('wavePlayBtn');
+    const label = document.getElementById('waveBtnLabel');
+    const icon = btn?.querySelector('.wave-btn-icon');
+    if (btn) btn.setAttribute('aria-pressed', String(wavePlaying));
+    if (label) label.textContent = wavePlaying ? I18N[lang]['demo.pause'] : I18N[lang]['demo.play'];
+    if (icon) icon.textContent = wavePlaying ? '❚❚' : '▶';
+    if (wavePlaying && !reducedMotion) {
+      lastWaveTs = 0;
+      if (!waveRaf) waveRaf = requestAnimationFrame(stepWave);
+    } else {
+      if (waveRaf) cancelAnimationFrame(waveRaf);
+      waveRaf = null;
+      drawWave();
+    }
+  }
+
+  document.getElementById('wavePlayBtn')?.addEventListener('click', () => {
+    setWavePlaying(!wavePlaying);
+  });
 
   if (canvas) {
     canvas.addEventListener('pointermove', (e) => {
       const r = canvas.getBoundingClientRect();
-      wavePointerX = e.clientX - r.left;
+      hoverNorm = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
       if (!wavePlaying) drawWave();
     });
     canvas.addEventListener('pointerleave', () => {
-      wavePointerX = -1;
+      hoverNorm = -1;
       if (!wavePlaying) drawWave();
     });
-    window.addEventListener('resize', () => { if (!wavePlaying) drawWave(); }, { passive: true });
+    window.addEventListener('resize', () => drawWave());
     drawWave();
   }
 
-  const waveBtn = document.getElementById('wavePlayBtn');
-  const waveIcon = document.getElementById('waveIcon');
-  const waveLabel = document.getElementById('waveBtnLabel');
-  if (waveBtn) {
-    waveBtn.addEventListener('click', () => {
-      wavePlaying = !wavePlaying;
-      waveBtn.setAttribute('aria-pressed', String(wavePlaying));
-      if (waveIcon) waveIcon.textContent = wavePlaying ? '❚❚' : '▶';
-      if (waveLabel) waveLabel.textContent = I18N[lang][wavePlaying ? 'demo.pause' : 'demo.play'];
-      if (wavePlaying) drawWave();
+  // c) Interactive demo (chips + drag-drop -> odometer -> progress -> checkmark -> wave)
+  const odoStrips = [...document.querySelectorAll('.odo-strip')];
+  const demoOdo = document.getElementById('demoOdometer');
+  const demoBar = document.getElementById('demoBar');
+  const demoDrop = document.getElementById('demoDrop');
+  const chips = [...document.querySelectorAll('.chip[data-platform]')];
+  let demoTimer = null;
+
+  function setOdometer(pct) {
+    const clamped = Math.min(100, Math.max(0, Math.round(pct)));
+    const str = String(clamped).padStart(3, '0');
+    if (demoOdo) demoOdo.setAttribute('aria-label', `${clamped}%`);
+    odoStrips.forEach((strip, idx) => {
+      const d = Number(str[idx]);
+      strip.style.transform = `translateY(-${d * 10}%)`;
     });
   }
 
-  // c) Interactive Conversion Demo Simulation
-  const demoDrop = document.getElementById('demoDrop');
-  const demoBar = document.getElementById('demoBar');
-  const demoStageText = document.getElementById('demoStageText');
-  const demoChips = [...document.querySelectorAll('.chip')];
-  let simRunId = 0;
-
-  const STAGE_COPY = {
-    zh: {
-      ncm: ['解析 NCM 头部与内嵌密钥…', 'AES / RC4 流式解密音频…', '匹配封面与歌词标签…', '模拟完成 → demo-01.flac（含 .lrc · 演示）'],
-      mflac: ['检测本机 QQ 会话并模拟取回 ekey…', 'QMC2 解密（0x7fff 回绕）…', '恢复尾部 CRC-16 末字节…', '模拟完成 → demo-02.flac（演示）'],
-      kgg: ['扫描 KGMusicV3.db 并解包 TEA…', 'QMC2 Map / RC4 解密…', '剥离 15 字节尾部标记…', '模拟完成 → demo-03.flac（演示）'],
-    },
-    en: {
-      ncm: ['Parsing NCM header & inline key…', 'AES / RC4 stream decrypt…', 'Merging cover & lyrics tags…', 'Simulated done → demo-01.flac (+ .lrc · demo)'],
-      mflac: ['Checking local QQ session for ekey…', 'QMC2 decrypt (0x7fff wrap)…', 'Restoring final FLAC CRC-16 byte…', 'Simulated done → demo-02.flac (demo)'],
-      kgg: ['Scanning KGMusicV3.db & TEA unwrap…', 'QMC2 Map / RC4 decrypt…', 'Stripping 15-byte trailing marker…', 'Simulated done → demo-03.flac (demo)'],
-    },
-  };
-
-  function runDemo(platform, filename) {
-    if (!demoDrop || !demoBar || !demoStageText) return;
-    const myRun = ++simRunId;
+  function runDemo(platform, sampleName) {
+    if (!demoDrop) return;
+    clearInterval(demoTimer);
     demoDrop.classList.remove('is-done');
-    waveEnergized = false;
-    demoChips.forEach((c) => c.classList.toggle('is-selected', c.getAttribute('data-platform') === platform));
+    chips.forEach((c) => c.classList.toggle('is-active', c.getAttribute('data-platform') === platform));
 
-    const steps = STAGE_COPY[lang][platform] || STAGE_COPY[lang].ncm;
-    const setStep = (pct, text) => {
-      if (myRun !== simRunId) return;
-      demoBar.style.width = `${pct}%`;
-      setOdometer(pct);
-      demoStageText.textContent = text;
-    };
+    const stem = (sampleName || `demo.${platform}`).replace(/\.[^.]+$/, '');
+    demoState = 'running';
+    demoOutputName = `${stem}`;
+    updateDemoLabel();
 
     if (reducedMotion) {
-      setStep(100, filename ? `${steps[3]} (${filename})` : steps[3]);
+      setOdometer(100);
+      if (demoBar) demoBar.style.width = '100%';
+      waveProgress = 1;
+      demoState = 'done';
+      demoOutputName = `${stem}.flac`;
       demoDrop.classList.add('is-done');
-      waveEnergized = true;
+      updateDemoLabel();
       drawWave();
       return;
     }
 
-    setStep(8, steps[0]);
-    setTimeout(() => setStep(38, steps[1]), 340);
-    setTimeout(() => setStep(76, steps[2]), 760);
-    setTimeout(() => {
-      if (myRun !== simRunId) return;
-      setStep(100, steps[3]);
-      demoDrop.classList.add('is-done');
-      waveEnergized = true;
-      drawWave();
-    }, 1180);
+    let pct = 0;
+    setOdometer(0);
+    if (demoBar) demoBar.style.width = '0%';
+    waveProgress = 0;
+    drawWave();
+
+    const start = performance.now();
+    const dur = 980;
+    demoTimer = setInterval(() => {
+      const elapsed = performance.now() - start;
+      const t = Math.min(1, elapsed / dur);
+      pct = Math.round((1 - Math.pow(1 - t, 2)) * 100);
+      setOdometer(pct);
+      if (demoBar) demoBar.style.width = `${pct}%`;
+      waveProgress = pct / 100;
+      if (!wavePlaying) drawWave();
+      if (t >= 1) {
+        clearInterval(demoTimer);
+        demoState = 'done';
+        demoOutputName = `${stem}.flac`;
+        demoDrop.classList.add('is-done');
+        updateDemoLabel();
+        setWavePlaying(true);
+      }
+    }, 32);
   }
 
-  demoChips.forEach((chip) => {
+  chips.forEach((chip) => {
     chip.addEventListener('click', () => {
       runDemo(chip.getAttribute('data-platform') || 'ncm', chip.getAttribute('data-sample') || '');
     });
   });
 
   if (demoDrop) {
-    ['dragenter', 'dragover'].forEach((ev) => {
-      demoDrop.addEventListener(ev, (e) => {
+    ['dragenter', 'dragover'].forEach((evt) => {
+      demoDrop.addEventListener(evt, (e) => {
         e.preventDefault();
-        demoDrop.classList.add('is-dragover');
+        demoDrop.classList.add('is-drag');
       });
     });
-    ['dragleave', 'drop'].forEach((ev) => {
-      demoDrop.addEventListener(ev, (e) => {
+    ['dragleave', 'drop'].forEach((evt) => {
+      demoDrop.addEventListener(evt, (e) => {
         e.preventDefault();
-        demoDrop.classList.remove('is-dragover');
+        demoDrop.classList.remove('is-drag');
       });
     });
     demoDrop.addEventListener('drop', (e) => {
