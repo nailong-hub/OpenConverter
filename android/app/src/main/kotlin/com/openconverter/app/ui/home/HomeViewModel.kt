@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.net.Uri
+import com.openconverter.app.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.os.IBinder
 import android.provider.DocumentsContract
 import androidx.core.content.ContextCompat
@@ -30,17 +33,17 @@ data class FileEntry(
     val state: FileState = FileState.Pending,
     val percent: Int = 0,
     val error: String? = null,
+    val outputUri: String? = null,
 )
 
 data class HomeUiState(
     val files: List<FileEntry> = emptyList(),
     val outputFolderUri: String? = null,
     val outputFolderName: String? = null,
-    val targetFormat: String = "mp3",
-    val bitrate: String? = "320k",
+    val targetFormat: String = "flac",
+    val bitrate: String? = null,
     val running: Boolean = false,
     val batchId: String? = null,
-    val showControlsSheet: Boolean = false,
     /** Set when the user picks a folder that Android 14 SAF rejects as
      *  "can't use this folder" (e.g. emulator's /sdcard/Music/ or any
      *  private-dir on Android 14). When non-null, Start is blocked and the
@@ -54,8 +57,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(
         run {
             val savedFolderUri = prefs.getString("output_folder_uri", null)
-            val savedFolderName = prefs.getString("output_folder_name", null)
-            val savedFormat = prefs.getString("target_format", "mp3") ?: "mp3"
+            val savedFormat = prefs.getString("target_format", null) ?: "flac"
             val savedBitrate = prefs.getString("bitrate", "320k")
 
             var restoredUri: String? = null
@@ -67,7 +69,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (hasPerm) {
                     restoredUri = savedFolderUri
-                    restoredName = savedFolderName ?: "folder"
+                    restoredName = app.getString(R.string.selected_folder)
                 }
             }
 
@@ -75,11 +77,29 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 outputFolderUri = restoredUri,
                 outputFolderName = restoredName,
                 targetFormat = savedFormat,
-                bitrate = savedBitrate,
+                bitrate = rateFor(savedFormat, savedBitrate),
             )
         }
     )
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
+
+    init {
+        state.value.outputFolderUri?.let { refreshFolderName(Uri.parse(it)) }
+    }
+
+    private fun refreshFolderName(uri: Uri) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        val label = withContext(Dispatchers.IO) {
+            val id = DocumentsContract.getTreeDocumentId(uri)
+            val name = runCatching {
+                val doc = DocumentsContract.buildDocumentUriUsingTree(uri, id)
+                app.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }.getOrNull()
+            folderLabel(id, name) ?: app.getString(R.string.selected_folder)
+        }
+        _state.update { if (it.outputFolderUri == uri.toString()) it.copy(outputFolderName = label) else it }
+    }
 
     private var binder: ConversionService.LocalBinder? = null
     private var progressCollector: Job? = null
@@ -136,7 +156,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 sizeBytes = mapSize(SafAdapter.querySize(ctx, uri)),
             )
         }
-        _state.update { it.copy(files = entries, batchId = null) }
+        _state.update { it.copy(files = (it.files.filter { f -> f.state == FileState.Pending } + entries).distinctBy { f -> f.uri }, batchId = null) }
     }
     fun setOutputFolder(uri: Uri) {
         val ctx = getApplication<Application>()
@@ -151,13 +171,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(
                 outputFolderUri = null,
                 outputFolderName = null,
-                folderError = "Android refused permission for this folder. Pick another (try Downloads or create a new folder in My Files).",
+                folderError = ctx.getString(R.string.folder_unwritable),
             ) }
             return
         }
-        val name = runCatching {
-            DocumentsContract.getTreeDocumentId(uri).substringAfterLast(':').ifBlank { uri.lastPathSegment }
-        }.getOrNull() ?: "folder"
         // Write-probe: try creating + deleting a 0-byte file via the SAF tree.
         // Catches the Android 14 "can't use this folder" case where the
         // tree-URI persists but the underlying provider refuses creates.
@@ -184,31 +201,30 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(
                 outputFolderUri = null,
                 outputFolderName = null,
-                folderError = "Can't write to '$name'. Pick a folder you can create files in (Downloads, Documents, or a new folder).",
+                folderError = ctx.getString(R.string.folder_unwritable),
             ) }
             return
         }
         prefs.edit()
             .putString("output_folder_uri", uri.toString())
-            .putString("output_folder_name", name)
+            .remove("output_folder_name")
             .apply()
         _state.update { it.copy(
             outputFolderUri = uri.toString(),
-            outputFolderName = name,
+            outputFolderName = ctx.getString(R.string.selected_folder),
             folderError = null,
         ) }
+        refreshFolderName(uri)
     }
     fun setTargetFormat(fmt: String) {
         prefs.edit().putString("target_format", fmt).apply()
-        _state.update { it.copy(targetFormat = fmt) }
+        _state.update { it.copy(targetFormat = fmt, bitrate = rateFor(fmt, prefs.getString("bitrate", null))) }
     }
     fun setBitrate(b: String?) {
         prefs.edit().putString("bitrate", b).apply()
-        _state.update { it.copy(bitrate = b) }
+        _state.update { it.copy(bitrate = rateFor(it.targetFormat, b)) }
     }
 
-    fun openControlsSheet() = _state.update { it.copy(showControlsSheet = true) }
-    fun closeControlsSheet() = _state.update { it.copy(showControlsSheet = false) }
 
     fun start(context: Context) {
         val s = _state.value
@@ -268,12 +284,25 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 files = emptyList(),
                 running = false,
                 batchId = null,
-                showControlsSheet = false,
             )
         }
     }
 
     companion object {
+        fun rateFor(format: String, saved: String?): String? = when (format) {
+            "mp3", "m4a" -> saved ?: "320k"
+            else -> null
+        }
+
+        fun folderLabel(id: String, name: String?): String? {
+            val path = id.substringAfter(':', "").trim('/')
+            if (path.contains('/') && (id.startsWith("primary:") || id.startsWith("raw:") || id.matches(Regex("[a-fA-F0-9]{4}-[a-fA-F0-9]{4}:.*")))) {
+                return path.removePrefix("storage/emulated/0/")
+            }
+            return name?.takeIf { it.isNotBlank() && (it != id || !it.all(Char::isDigit)) }
+                ?: path.takeIf { id.startsWith("primary:") && it.isNotBlank() }
+        }
+
         fun applySnapshot(state: HomeUiState, snapshot: BatchProgress): HomeUiState {
             if (state.batchId != snapshot.batchId) return state
             val updated = snapshot.files.values.fold(state, ::applyProgress)
@@ -291,7 +320,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             when (event) {
                 is ProgressEvent.Start -> update(event.index) { it.copy(state = FileState.Running, percent = 0) }
                 is ProgressEvent.Progress -> update(event.index) { it.copy(state = FileState.Running, percent = event.percent) }
-                is ProgressEvent.Done -> update(event.index) { it.copy(state = FileState.Done, percent = 100) }
+                is ProgressEvent.Done -> update(event.index) { it.copy(state = FileState.Done, percent = 100, outputUri = event.outputUri) }
                 is ProgressEvent.Failed -> update(event.index) { it.copy(state = FileState.Failed, error = event.message) }
                 is ProgressEvent.FileCancelled -> update(event.index) { it.copy(state = FileState.Cancelled) }
                 is ProgressEvent.BatchDone -> return state.copy(running = false, files = files)

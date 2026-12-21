@@ -114,4 +114,9 @@
     <string name="about_update_failed">Update failed</string>
     <string name="about_no_package">No package</string>
     <string name="about_need_permission">Allow installs</string>
+    <string name="choose_destination">Choose output folder</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_summary">%1$d of %2$d done</string>
+    <string name="selected_folder">Selected folder</string>
+    <string name="folder_unwritable">Cannot write here. Choose another folder.</string>
 </resources>

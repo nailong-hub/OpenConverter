@@ -1,8 +1,11 @@
 package com.openconverter.app.ui.dock
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +39,7 @@ fun GlyphDock(
         DockItem("about", DockIcons.about, R.string.nav_about),
     )
     val outline = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
 
     Row(
         modifier = modifier
@@ -46,23 +49,26 @@ fun GlyphDock(
                 drawLine(outline, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
             }
             .navigationBarsPadding()
-            .height(56.dp),
+            .height(66.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { item ->
-            Box(
+            val tint = if (item.id == selected) MaterialTheme.colorScheme.primary else muted
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clickable { onSelect(item.id) },
-                contentAlignment = Alignment.Center,
+                    .selectable(item.id == selected, role = Role.Tab) { onSelect(item.id) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 Icon(
                     imageVector = item.icon,
-                    contentDescription = stringResource(item.label),
-                    tint = if (item.id == selected) MaterialTheme.colorScheme.primary else muted,
-                    modifier = Modifier.size(24.dp),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp),
                 )
+                Text(stringResource(item.label), color = tint, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

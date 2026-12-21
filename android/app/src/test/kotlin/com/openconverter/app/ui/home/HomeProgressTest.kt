@@ -7,6 +7,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class HomeProgressTest {
+    @Test fun lossless_targets_ignore_stale_bitrate() {
+        assertEquals("flac", HomeUiState().targetFormat)
+        assertEquals(null, HomeUiState().bitrate)
+        for (format in listOf("flac", "wav")) assertEquals(null, HomeViewModel.rateFor(format, "320k"))
+        assertEquals("192k", HomeViewModel.rateFor("mp3", "192k"))
+        assertEquals("320k", HomeViewModel.rateFor("m4a", null))
+    }
+
+    @Test fun opaque_document_ids_are_not_paths() {
+        assertEquals("Music", HomeViewModel.folderLabel("37436", "Music"))
+        assertEquals(null, HomeViewModel.folderLabel("37436", null))
+        assertEquals("Download/Music", HomeViewModel.folderLabel("primary:Download/Music", "Music"))
+    }
+
     @Test fun cancelled_batch_stops_running_and_preserves_finished_files() {
         val state = HomeUiState(
             files = listOf(
@@ -35,6 +49,7 @@ class HomeProgressTest {
             snapshot,
         )
         assertFalse(restored.running)
+        assertEquals("output", restored.files.first().outputUri)
         assertEquals(listOf(FileState.Done, FileState.Cancelled), restored.files.map { it.state })
     }
 

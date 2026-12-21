@@ -2,325 +2,145 @@ package com.openconverter.app.ui.home
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.openconverter.app.R
 import com.openconverter.app.saf.SafAdapter
-import com.openconverter.app.ui.components.FileCard
-import com.openconverter.app.ui.components.FileState
-import com.openconverter.app.ui.components.FormatChip
-import com.openconverter.app.ui.components.GreenCta
-import com.openconverter.app.ui.components.SwipeRow
+import com.openconverter.app.ui.components.*
 
-private val FORMATS = listOf("mp3", "flac", "wav", "m4a")
-private val BITRATES = listOf("128k", "192k", "320k")
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(
-    viewModel: HomeViewModel,
-) {
+fun HomeScreen(viewModel: HomeViewModel) {
     val state by viewModel.state.collectAsState()
     val ctx = LocalContext.current
-
-    val pickFiles = rememberLauncherForActivityResult(SafAdapter.openMultipleAudioFilesContract()) { uris ->
-        if (uris.isNotEmpty()) viewModel.setFiles(uris)
+    val colors = MaterialTheme.colorScheme
+    val pickFiles = rememberLauncherForActivityResult(SafAdapter.openMultipleAudioFilesContract()) {
+        if (it.isNotEmpty()) viewModel.setFiles(it)
     }
-    val pickFolder = rememberLauncherForActivityResult(SafAdapter.openOutputFolderContract()) { uri ->
-        if (uri != null) viewModel.setOutputFolder(uri)
+    val pickFolder = rememberLauncherForActivityResult(SafAdapter.openOutputFolderContract()) {
+        if (it != null) viewModel.setOutputFolder(it)
     }
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
+    val browse = { pickFiles.launch(viewModel.getLastFolderUri()) }
+    val chooseFolder = { pickFolder.launch(state.outputFolderUri?.let(Uri::parse)) }
+    val files = state.files
+    val pending = files.any { it.state == FileState.Pending }
+    val retry = files.any { it.state == FileState.Failed || it.state == FileState.Cancelled }
+    val done = files.count { it.state == FileState.Done }
+    val border = BorderStroke(1.dp, colors.outline.copy(alpha = .18f))
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                    androidx.compose.foundation.Image(
-                        painter = painterResource(if (dark) R.drawable.brand_wordmark else R.drawable.brand_wordmark_light),
-                        contentDescription = stringResource(R.string.app_name),
-                        modifier = Modifier.height(28.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    actionIconContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
-            )
-        },
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         bottomBar = {
-            val s = state
-            if (s.files.isNotEmpty()) {
-                // Single-button tri-state CTA: Start → Cancel → Clear
-                // Hide entirely when no files queued (the empty-state message handles that).
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                ) {
-                    when {
-                        s.running -> {
-                            GreenCta(
-                                text = stringResource(R.string.cancel_conversion),
-                                onClick = { viewModel.cancel() },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+            if (files.isNotEmpty()) {
+                val full = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                when {
+                    state.running -> GreenCta(stringResource(R.string.cancel_conversion), viewModel::cancel, full)
+                    !pending && !retry -> OutlinedButton(viewModel::clearFiles, full) { Text(stringResource(R.string.clear_queue)) }
+                    state.outputFolderUri == null -> GreenCta(stringResource(R.string.choose_destination), chooseFolder, full)
+                    pending -> GreenCta(stringResource(R.string.home_start), { viewModel.start(ctx) }, full)
+                    else -> GreenCta(stringResource(R.string.retry_failed), { viewModel.retryFailed(ctx) }, full)
+                }
+            }
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val dark = colors.background.luminance() < .5f
+                    Image(painterResource(if (dark) R.drawable.brand_wordmark else R.drawable.brand_wordmark_light),
+                        stringResource(R.string.app_name), Modifier.height(25.dp).widthIn(max = 176.dp))
+                    Spacer(Modifier.weight(1f))
+                    if (files.isNotEmpty()) TextButton(onClick = browse, enabled = !state.running) {
+                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                        Text(stringResource(R.string.home_add))
+                    }
+                }
+            }
+            item {
+                Surface(shape = RoundedCornerShape(18.dp), border = border, color = colors.surface) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.home_target_format), style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.weight(1f))
+                            if (state.bitrate == null) Text(stringResource(R.string.home_bitrate_lossless),
+                                color = colors.primary, style = MaterialTheme.typography.labelMedium)
                         }
-                        s.files.any { it.state == FileState.Pending } -> {
-                            GreenCta(
-                                text = stringResource(R.string.start_conversion),
-                                onClick = { viewModel.start(ctx) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        s.files.any { it.state == FileState.Failed || it.state == FileState.Cancelled } -> {
-                            GreenCta(
-                                text = stringResource(R.string.retry_failed),
-                                onClick = { viewModel.retryFailed(ctx) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        else -> {
-                            // All done → single Clear button
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = { viewModel.clearFiles() },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                androidx.compose.material3.Text(stringResource(R.string.clear_queue))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("flac", "mp3", "wav", "m4a").forEach { fmt ->
+                                FormatChip(fmt.uppercase(), fmt == state.targetFormat, { viewModel.setTargetFormat(fmt) },
+                                    Modifier.weight(1f), enabled = !state.running)
                             }
                         }
+                        if (state.bitrate != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.home_bitrate), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                listOf("128k", "192k", "320k").forEach { rate ->
+                                    FormatChip(rate, state.bitrate == rate, { viewModel.setBitrate(rate) }, Modifier.weight(1f), enabled = !state.running)
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = colors.outline.copy(alpha = .18f))
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !state.running, onClick = chooseFolder),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Rounded.FolderOpen, null, tint = colors.primary)
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.home_pick_folder), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                Text(state.outputFolderName ?: stringResource(R.string.choose_destination), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant)
+                        }
+                        state.folderError?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
-        ) {
-            Spacer(Modifier.height(8.dp))
-            val folderValue = state.folderError
-                ?: state.outputFolderName
-                ?: stringResource(R.string.home_no_folder)
-            QuietRow(
-                label = stringResource(R.string.home_pick_folder),
-                value = folderValue,
-                muted = state.outputFolderUri == null && state.folderError == null,
-                onClick = { pickFolder.launch(state.outputFolderUri?.let { Uri.parse(it) }) },
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
-            val fmtLabel = state.targetFormat.uppercase()
-            val brLabel = state.bitrate ?: stringResource(R.string.home_bitrate_lossless)
-            QuietRow(
-                label = stringResource(R.string.home_target_format),
-                value = "$fmtLabel · $brLabel",
-                muted = false,
-                onClick = { viewModel.openControlsSheet() },
-            )
-            state.folderError?.let { err ->
-                Text(
-                    text = err,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    if (files.isNotEmpty()) Text(stringResource(R.string.queue_summary, done, files.size),
+                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                }
             }
-
-            if (state.files.isEmpty()) {
-                val dash = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(vertical = 28.dp)
-                        .clickable { pickFiles.launch(viewModel.getLastFolderUri()) }
-                        .drawBehind {
-                            drawRoundRect(
-                                color = dash,
-                                style = Stroke(
-                                    width = 1.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)),
-                                ),
-                                cornerRadius = CornerRadius(16.dp.toPx()),
-                            )
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(R.string.home_pick_files),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = { pickFiles.launch(viewModel.getLastFolderUri()) }, enabled = !state.running) {
-                        Text(
-                            stringResource(R.string.home_add),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+            if (files.isEmpty()) item {
+                Surface(shape = RoundedCornerShape(18.dp), border = border, color = colors.surface) {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        WaveArt(Modifier.size(68.dp))
+                        Text("NCM  ·  MFLAC  ·  KGG  ·  MP3  ·  FLAC", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                        GreenCta(stringResource(R.string.home_pick_files), browse, Modifier.fillMaxWidth(), height = 48.dp)
                     }
                 }
-                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    itemsIndexed(state.files, key = { _, f -> f.uri }) { index, f ->
-                        if (index > 0) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
-                        }
-                        SwipeRow(onRemove = { viewModel.removeFile(f.uri) }) {
-                            FileCard(
-                                name = f.displayName,
-                                sizeBytes = f.sizeBytes,
-                                state = f.state,
-                                percent = f.percent,
-                                error = f.error,
-                            )
-                        }
-                    }
+            }
+            items(files, key = { it.uri }) { file ->
+                val remove = { viewModel.removeFile(file.uri) }
+                val card: @Composable () -> Unit = {
+                    FileCard(file.displayName, file.sizeBytes, file.state, file.percent, file.error,
+                        artworkUri = file.outputUri ?: file.uri, onRemove = if (state.running) null else ({ remove(); Unit }))
                 }
+                if (state.running) card() else SwipeRow(onRemove = remove, content = card)
             }
         }
-    }
-
-    if (state.showControlsSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { viewModel.closeControlsSheet() },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                // --- Target format section ---
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        stringResource(R.string.home_target_format),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        FORMATS.forEach { fmt ->
-                            FormatChip(
-                                label = fmt.uppercase(),
-                                selected = fmt == state.targetFormat,
-                                onClick = { viewModel.setTargetFormat(fmt) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-                // --- Bitrate section (fixed options: 128k / 192k / 320k) ---
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        stringResource(R.string.home_bitrate),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        BITRATES.forEach { b ->
-                            FormatChip(
-                                label = b,
-                                selected = b == state.bitrate,
-                                onClick = { viewModel.setBitrate(b) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuietRow(
-    label: String,
-    value: String,
-    muted: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(88.dp),
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
