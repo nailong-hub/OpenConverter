@@ -30,7 +30,7 @@ data class SettingsUiState(
     val deferred: String = "STag 尾部无密钥变体（暂不支持，请反馈脱敏样本）",
     val githubUrl: String = "https://github.com/nowa277/OpenConverter",
     val issuesUrl: String = "https://github.com/nowa277/OpenConverter/issues/new",
-    val license: String = "Apache-2.0",
+    val license: String = "LicenseRef-MITNC-1.0",
     val kggKeyCount: Int = 0,
     val kggImporting: Boolean = false,
     val kggLastResult: KggImportResult? = null,

@@ -90,7 +90,7 @@ const TRANSLATIONS = {
     btn_clear_history: 'Clear history',
     history_empty: 'No conversion history yet',
     about_title: 'About',
-    about_desc1: 'OpenConverter is an open-source audio format converter. Decryption and transcoding stay local; lyrics may GET the song id unless the switch is off. No audio is uploaded.',
+    about_desc1: 'OpenConverter is a source-available audio format converter. Decryption and transcoding stay local; lyrics may GET the song id unless the switch is off. No audio is uploaded.',
     about_desc2: 'It supports encrypted formats (NCM, QMC, KGM, KWM, KGG) via pure-JavaScript decoders and uses ffmpeg for format conversion.',
     about_verified_formats: 'Supported formats',
     about_system_status: 'Status',

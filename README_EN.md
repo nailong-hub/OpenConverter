@@ -21,7 +21,7 @@ A lightweight format conversion and decryption tool for audio workflows.<br/>
 [![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#desktop-installation)
 [![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](#desktop-installation)
 [![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=black)](#android-installation)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-D22128?style=for-the-badge)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-D22128?style=for-the-badge)](LICENSE)
 
 <p align="center">
   <picture>
@@ -169,4 +169,4 @@ The link-parsing feature (Bilibili / YouTube) is only for extracting audio from 
 
 ## License
 
-This project is open-source under the [Apache License 2.0](./LICENSE) agreement.
+This project is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE) (`LicenseRef-MITNC-1.0`, source-available). It grants MIT-style permissions to everyone except Anthropic, PBC, its affiliates, and covered systems; see [LICENSE](./LICENSE) for full terms.

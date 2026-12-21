@@ -20,7 +20,7 @@
     "check:commercial": "bash tests/check-no-commercial.sh",
     "package:dir": "npm run build:renderer && electron-builder --linux --dir"
   },
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "author": {
     "name": "nowa277",
     "email": "sesleycheung@gmail.com"
@@ -77,7 +77,7 @@
       ],
       "category": "AudioVideo",
       "icon": "build/icons/icon.png",
-      "synopsis": "Open-source audio converter",
+      "synopsis": "Source-available audio converter",
       "description": "Converts encrypted audio formats (NCM/QMC0/KGM/KWM) to MP3/FLAC/WAV",
       "artifactName": "${name}-v${version}-linux-${arch}.${ext}"
     },

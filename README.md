@@ -1,195 +1,76 @@
 <div align="center">
 
-<p align="center">
-  <img src="build/icons/icon.png" alt="OpenConverter" width="112">
-</p>
+<img src="build/icons/icon.png" alt="OpenConverter" width="76">
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand-wordmark.png">
-    <img src="assets/brand-wordmark-light.png" alt="OpenConverter" width="440">
-  </picture>
-</p>
+# OpenConverter
 
-### 跨平台轻量级音频格式转换与本地解码工具链
+将已下载的加密音频在本地还原为无损 FLAC，保留标签、封面与歌词。
 
-[English](./README_EN.md) | 简体中文
+[![Release](https://img.shields.io/badge/release-v0.4.0-1db954?style=flat-square)](https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4?style=flat-square)](#下载-v040)
+[![Core](https://img.shields.io/badge/core-Rust%20%2B%20Tauri%202-24292e?style=flat-square)](#构建与测试)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-d22128?style=flat-square)](LICENSE)
 
-<p align="center">
-面向音频工作流的轻量级格式转换与解密工具。<br/>
-<b>桌面端</b>基于 JavaScript 解码管线 + Electron + FFmpeg 转码后端构建；<br/>
-<b>Android 端</b>基于 Jetpack Compose + 纯 Kotlin 解码器 + FFmpegKit 架构实现。
-</p>
-
-[![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#desktop-安装)
-[![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](#desktop-安装)
-[![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=black)](#android-安装)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-D22128?style=for-the-badge)](LICENSE)
+[下载 v0.4.0](#下载-v040) · [支持平台](#支持平台) · [官网](https://openconverter.cv) · [English](#english)
 
 </div>
 
----
+## 下载 `v0.4.0`
 
-## 项目介绍
+Windows x64 预览版（Rust + Tauri 2，约 63 MB，随包附带 `ffmpeg`）：
 
-* **隐私至上**：解密与转码在本机完成。网易云歌词默认按歌曲 id 请求（设置里可关）。不上传音频。
-* **真实转码**：内置 FFmpeg / FFmpegKit。桌面端输出 MP3 / FLAC / WAV / M4A / OGG；手机端输出 MP3 / FLAC / WAV / M4A。
-* **链接解析（桌面端 · 原型）**：粘贴 Bilibili / YouTube 视频链接，解析标题与分P 后取纯音频流——B站 DASH 音频直接转封装 M4A（不重编码），YouTube 经 yt-dlp 提取；仅支持公开、免费内容，需登录态/会员/地区授权的内容不在处理范围（见免责声明）。
+| 资产 | 大小 | SHA-256 |
+| :--- | ---: | :--- |
+| [setup.exe](https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe) | 60.25 MiB (`63,175,643 B`) | `6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb` |
+| [portable.exe](https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe) | 60.21 MiB (`63,136,729 B`) | `19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2` |
+| [SHA256SUMS.txt](https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt) | 233 B | `eebceafec009422558b7fb00d76d7b543060fd83b0f665f863fb7ff9b1b5b3a9` |
 
----
+## 支持平台
 
-## 界面预览
+| 平台 | 格式 | 密钥来源 | 实测 |
+| :--- | :--- | :--- | :---: |
+| 网易云音乐 | `.ncm` | 离线内嵌密钥 | 1 / 1 |
+| QQ 音乐 | `.mflac` / `musicex` | 本机已登录会话直连取 key | 7 / 7 |
+| 酷狗音乐 | `.kgg` v5 | 自动扫描 `KGMusicV3.db` | 3 / 3 |
 
-<p align="center">
-  <img src="assets/screenshots/desktop-convert.png" alt="桌面端转换" width="100%" />
-</p>
+<sub>11/11 样本通过 `openconverter-core` 回归与 `ffmpeg` 全曲解码；`.kwm`、`.kgm`、`.uc` 与 `yt-dlp` 暂未迁入 Tauri `v0.4.0`。</sub>
 
-<p align="center">
-  <img src="assets/screenshots/android-convert.png" alt="手机端转换" width="280" />
-</p>
+<details>
+<summary>验证边界、合规说明与限制</summary>
 
----
+- **未代码签名**：Windows 可执行文件可能触发 SmartScreen 提示，运行前请核对上方 SHA-256。
+- **未实测项**：仅发布 Windows x64（`gnullvm`），不含 macOS / Linux / Android APK；原生文件拖拽、系统选择器、`setup.exe` 安装卸载与 `portable.exe` 自解压启动尚未实测。
+- **隐私与合规**：解密与封装均在本机完成，不上传音频、Cookie 或密钥至任何自建服务器。仅在补全歌词/封面或为 QQ `musicex` 获取单曲 ekey 时直连对应平台。仅限用户有权访问的音频内容，不绕过付费、会员、地区或 DRM 限制。
+- **回归说明**：`.ncm` 写入 `D:` 测试目录曾偶发 `os error 32` 文件占用，写 `C:` 与重试通过。
 
-## 支持的加密格式
+</details>
 
-| 格式扩展名 | 对应来源平台 |
-|:---|:---|
-| `.ncm` | 网易云音乐 |
-| `.kwm` | 酷我音乐 |
-| `.kgm` / `.kgma` / `.vpr` 等 | 酷狗音乐 |
-| `.kgg` / `.kgg.flac` | 酷狗音乐（v5：桌面端支持全盘自动扫描/导入；Android 端支持原生 Root 同步、公共目录扫描及在设置中导入 `kgg.key` / `KGMusicV3.db`） |
-| `.mgg` / `.mgg1` / `.bkc` 等 | QQ 音乐（桌面端支持手动 ekey；Android 处理部分内嵌密钥布局） |
-| `.mp3` / `.flac` / `.wav` 等明文音频 | 任何平台 |
-
----
-
-## 安装指南
-
-### Desktop 安装
-
-从 [Releases 页面](https://github.com/nowa277/OpenConverter/releases) 下载对应系统的最新安装包：
-
-#### Debian / Ubuntu
-```bash
-# AppImage 安装与运行（推荐）
-chmod +x openconverter-v0.3.11-linux-x64.AppImage
-./openconverter-v0.3.11-linux-x64.AppImage
-
-# Deb 包安装（Linux 需要系统里已有 ffmpeg）
-sudo apt install ffmpeg
-sudo apt install ./openconverter-v0.3.11-linux-amd64.deb
-```
-
-#### Windows
-* **便携版（推荐）**：`openconverter-v0.3.11-windows-x64-portable.exe`
-  双击直接运行，可随身携带。
-* **NSIS 安装包**：`openconverter-v0.3.11-windows-x64-setup.exe`
-  双击根据向导安装。
-* *提示：Windows 端已内置 `ffmpeg.exe` 与 `ffprobe.exe`，无需手动安装 FFmpeg。首次启动若弹出 Windows Defender 未签名提示，点击“更多信息” -> “仍要运行”即可。*
-
----
-
-### Android 安装
-
-从 [Releases 页面](https://github.com/nowa277/OpenConverter/releases) 下载最新的 APK 文件安装：
-
-* **arm64-v8a**：`openconverter-v1.4.6-android-arm64-v8a.apk` (推荐，适合绝大多数现代智能手机)
-* **x86_64**：`openconverter-v1.4.6-android-x86_64.apk` (适合在 Android 模拟器上运行与调试)
-
-酷狗 `.kgg` 需要对应歌曲的密钥，只保存在本机：
-1. **Root 授权设备**：设置里打开「自动同步」，或点「同步密钥」；读取结果取决于客户端文件布局和访问权限。
-2. **通过 SAF 导入**：在设置中选择有权使用的 `kgg.key`、`mggkey` 或 `KGMusicV3.db`。公共目录扫描受 Android 存储权限影响。
-
-> [!IMPORTANT]
-> **Android 端 KGG 解密策略指南：**
-> 1. **已 Root**：设置里点「同步密钥」，或打开「自动同步」。
-> 2. **未 Root 设备**：把电脑上的 `KGMusicV3.db`（Windows 上通常在 `C:\Users\Public\KuGou\KGMusic\KGMusicV3.db`）或 `kgg.key` 放到手机「下载」或「音乐」，或在设置里点「导入」。
-> 3. **降级方案（可选）**：将手机酷狗音乐降级至早期版本，下载的文件格式为 `.kgm` / `.kgma`，此类格式完全免 Root、免导入，可在 OpenConverter 中直接批量转换。
-
-| 格式后缀 | 对应版本及音质 | 手机端解密是否需要密钥数据库？ | 结论与使用建议 |
-| :--- | :--- | :--- | :--- |
-| **`.kgm`** | 早期格式，标准或高品质 MP3 | ❌ 不需要 (免 Root / 免导入) | 完全可解。可直接在手机版 OpenConverter 中进行一键转换。 |
-| **`.kgma`** | 早期格式，超高品质或无损 FLAC | ❌ 不需要 (免 Root / 免导入) | 完全可解。可直接在手机版 OpenConverter 中进行一键转换。 |
-| **`.vpr`** | 酷狗彩铃格式 | ❌ 不需要 (免 Root / 免导入) | 完全可解。可直接在手机版 OpenConverter 中进行一键转换。 |
-| **`.kgg`** | 现代格式，酷狗专属加密 | ⚠️ 需要逐曲密钥 | 已支持。Root 设备一键直接提取；未 Root 设备可放 `kgg.key` / `KGMusicV3.db` 于公共目录或设置中导入。 |
-| **`.kgg.flac`** | 现代格式，酷狗无损加密 | ⚠️ 需要逐曲密钥 | 已支持。Root 设备一键直接提取；未 Root 设备可放 `kgg.key` / `KGMusicV3.db` 于公共目录或设置中导入。 |
-
-
-  ---
-
-## 源码编译开发
-
-如果你需要从源码构建本项目，请确保您的计算机上配置了 Node.js 18+ 与 Android SDK（如果编译 Android 版本）。
-
-### 编译桌面端 (Electron)
-```bash
-# 安装依赖
-npm install
-
-# 编译前端静态资源
-npm run build:renderer
-
-# 编译 Linux 软件包 (AppImage/Deb)
-npm run build:linux
-
-# 编译 Windows 软件包 (需要 wine64 环境)
-npm run build:win
-```
-
-### 编译 Android 端
-```bash
-cd android
-
-# 运行本地单元测试
-./gradlew testDebugUnitTest connectedDebugAndroidTest
-
-# 编译并打包 Debug/Release APK
-./gradlew :app:assembleRelease
-```
-
-#### Android 签名与版本注入（不再在仓库硬编码口令）
-
-Release 签名参数按优先级从**环境变量**或 `android/local.properties`（已 `.gitignore`）读取，缺省时构建无签名 APK：
-
-```properties
-# android/local.properties（仅本机保存，勿提交）
-oc.keystore.path=/abs/path/to/release.jks
-oc.keystore.password=<your-store-password>
-oc.key.alias=<your-key-alias>
-oc.key.password=<your-key-password>
-```
-
-对应环境变量：`OC_KEYSTORE_PATH`、`OC_KEYSTORE_PASSWORD`、`OC_KEY_ALIAS`、`OC_KEY_PASSWORD`。发版时可通过 Gradle 属性注入版本号（与 git tag 保持一致），并运行校验脚本：
+<details id="构建与测试">
+<summary>构建、测试与 Android 现状</summary>
 
 ```bash
-cd android && ./gradlew :app:assembleRelease -PocVersionName=1.4.8 -PocVersionCode=20
-node scripts/check-android-version.js --tag v1.4.8-android
+# Rust 核心（默认桌面 feature 15/15；纯离线 --no-default-features 9/9）
+cd crates/openconverter-core && cargo test --locked && cargo test --locked --no-default-features
+
+# UniFFI 绑定（4/4）
+cd crates/openconverter-uniffi && cargo test --locked && cargo build --locked --features bindgen
+
+# 渲染层与桌面检查
+npm install && npm run build:renderer && npm run check:commercial && npm test
+node scripts/check-android-version.js --tag v0.4.0
+
+# Tauri Windows x64 安装包（需 gnullvm 工具链）
+cargo-tauri build --bundles nsis --target x86_64-pc-windows-gnullvm
 ```
 
-> [!WARNING]
-> **历史凭据提示**：早期 Git 提交中曾出现硬编码的 release keystore 口令。请按已泄漏处理，在发布新版本前评估轮换签名密钥库（注意更换签名后老用户无法直接覆盖安装，需在 Release 说明中明确提示）。
+Android 端已接入 `crates/openconverter-uniffi` 与可选 Kotlin 适配器（保留 Compose UI 与原默认注册表），但构建机缺乏 JDK 与 Android NDK，尚未编译 `.so` 或 APK。签名参数改为读取环境变量（`OC_KEYSTORE_PATH` / `OC_KEYSTORE_PASSWORD` / `OC_KEY_ALIAS` / `OC_KEY_PASSWORD`）或 `android/local.properties`（早期提交含旧口令，发版前需轮换密钥库）。
 
-真实 KGG 样本不会进入仓库。维护者可在已启动的 Android 设备或模拟器上运行环境门控的逐字节等价验证：
+</details>
 
-```bash
-KGG_FIXTURE_DIR=/local/kgg \
-KGG_KEY_SOURCE=/local/KGMusicV3.db \
-KGG_EXPECTED_DIR=/local/reference \
-android/scripts/verify-kgg-v5.sh
-```
+## 许可证
 
-`reference` 必须是同一批输入经独立参考实现解密得到的明文目录，保持相同相对路径并使用真实容器扩展名。脚本只暂存本地材料用于测试，结束后自动清理设备和主机临时文件。
+采用 [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)（`LicenseRef-MITNC-1.0`，源码可用 / source-available）。除 Anthropic, PBC 及其关联方与相关系统外，其余用户享有类 MIT 许可条款；全文见 [LICENSE](./LICENSE)。
 
----
+<a id="english"></a>
 
-## 免责声明
-
-本项目仅作为个人音频学习、文件格式整理及兼容性研究的技术工具使用，不涉及任何版权音频内容的提供、分发或存储。使用者在使用过程中应严格遵守相关法律法规，尊重音乐作品著作权人的合法权益，不得将本工具用于任何侵犯著作权的行为。由于使用本工具引发的任何法律争议或纠纷，均由使用者自行承担，与本项目作者及贡献者无关。
-
-链接解析功能（Bilibili / YouTube）仅用于获取公开、免费、用户有权访问的内容的音频，仅供个人学习与已授权内容使用；不绕过 DRM、会员、付费或地区限制，不处理受版权保护技术措施保护的内容；所需登录态凭据（如 cookie）仅保存在用户本机，不上传、不写日志、不进仓库。
-
----
-
-## 开源许可证
-
-本项目基于 [Apache License 2.0](./LICENSE) 协议开源。
+> **English**: OpenConverter `v0.4.0` restores authorized `.ncm` (1/1), QQ `.mflac` / `musicex` (7/7), and Kugou `.kgg` v5 (3/3) tracks to lossless FLAC locally with tags, cover art, and lyrics (~63 MB Windows x64 Tauri 2 preview, unsigned, no Android APK yet). Licensed under [MITNC-1.0](./LICENSE) (`LicenseRef-MITNC-1.0`, source-available). Legacy Electron docs remain in [`README_EN.md`](README_EN.md).

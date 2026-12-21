@@ -2,7 +2,7 @@
 name = "openconverter-core"
 version = "0.4.0"
 edition = "2021"
-license = "Apache-2.0"
+license-file = "../../LICENSE"
 description = "Core decryption, local session/DB discovery, metadata, and conversion pipeline for NCM, QMC/musicex, and KGG v5"
 
 [lib]
