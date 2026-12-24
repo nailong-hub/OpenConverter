@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenConverter — 本地无损音乐转换</title>
-  <meta name="description" content="在 Windows 上将 .ncm、.mflac 和 .kgg 批量转为 FLAC，保留曲目信息、封面和歌词。">
+  <meta name="description" content="在 Windows 与 Linux x64 上将 .ncm、.mflac、.kgg 及常见音频批量转为 FLAC，保留标签、封面和歌词，并支持公开 Bilibili 单视频在线提取。">
   <meta name="theme-color" content="#0d0e0e">
   <meta property="og:title" content="OpenConverter — 本地无损音乐转换">
-  <meta property="og:description" content="把你的音乐留在本机。Windows x64 版，支持网易云音乐、QQ 音乐与酷狗音乐。">
+  <meta property="og:description" content="把你的音乐留在本机。Windows 与 Linux x64 版（v0.4.1），支持网易云音乐、QQ 音乐、酷狗音乐与公开 Bilibili 单视频提取。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://openconverter.cv/">
   <meta property="og:image" content="https://openconverter.cv/assets/undertow.webp">
   <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
   <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/inter-latin-vf.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/noto-sc-press.woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=press-3">
-  <script src="./app.js?v=press-3" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=press-4">
+  <script src="./app.js?v=press-4" defer></script>
 </head>
 <body id="top">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -53,10 +53,10 @@
           <h1 id="headline"><span data-en="Local audio,">本地音乐</span><span><span data-en="lossless">无损转换</span><i aria-hidden="true"></i></span></h1>
           <p class="lede" data-en="Convert your downloads in batches. Keep the artwork, lyrics and tags, without uploading your music.">批量转换下载的歌曲，保留封面、歌词和标签。<br>音频始终留在你的电脑上。</p>
           <div class="actions">
-            <a id="primaryCta" class="btn primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe"><svg><use href="#win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
-            <a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe"><span data-en="Portable">便携版</span><svg><use href="#download-icon"/></svg></a>
+            <a id="primaryCta" class="btn primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.1/openconverter-v0.4.1-final-bundled-qa-setup.exe"><svg><use href="#win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
+            <a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.1/openconverter-v0.4.1-qa-tauri-windows-x64-portable.zip"><span data-en="Portable ZIP">便携版 ZIP</span><svg><use href="#download-icon"/></svg></a>
           </div>
-          <div class="release"><a class="mono" href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0">v0.4.0</a><i></i>Windows · Linux x64<i></i><button id="showApp" data-en="View app" type="button">查看界面</button><svg aria-hidden="true"><use href="#expand"/></svg></div>
+          <div class="release"><a class="mono" href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.1">v0.4.1</a><i></i>Windows · Linux x64<i></i><button id="showApp" data-en="View app" type="button">查看界面</button><svg aria-hidden="true"><use href="#expand"/></svg></div>
         </div>
         <div class="deck" id="deck" role="group" aria-label="试听原创片段" data-label="Preview original tracks">
           <button type="button" class="turntable" id="platter" aria-label="播放 Undertow" aria-pressed="false">
@@ -76,7 +76,7 @@
         </div>
       </div>
       <div class="wrap facts">
-        <dl><div><dt><b data-count="11">11</b><span> / 11</span></dt><dd data-en="Samples verified">样本通过验证</dd></div><div><dt><b data-count="63">63</b> <span>MB</span></dt><dd data-en="Installer size">安装包大小</dd></div><div><dt>0</dt><dd data-en="Audio uploads">音频上传</dd></div></dl>
+        <dl><div><dt><b data-count="11">11</b><span> / 11</span></dt><dd data-en="Samples verified">样本通过验证</dd></div><div><dt><b data-count="87">87</b> <span>MB</span></dt><dd data-en="Installer size">安装包大小</dd></div><div><dt>0</dt><dd data-en="Audio uploads">音频上传</dd></div></dl>
         <a class="text-link" href="#demo"><span data-en="Try the demo">体验转换</span><svg><use href="#arrow"/></svg></a>
       </div>
     </section>
@@ -111,42 +111,42 @@
       </div>
       <button class="beam-frame" type="button" id="screenshot" data-reveal aria-label="查看 Windows 实拍大图" data-label="Enlarge Windows screenshot">
         <span class="shot-head"><span data-en="Conversion queue">转换队列</span><svg><use href="#expand"/></svg></span>
-        <span class="queue"><img src="./assets/desktop-v040-clean.png" width="1100" height="720" alt="OpenConverter v0.4.0 · Windows" loading="lazy"></span>
+        <span class="queue"><img src="./assets/desktop-v040-clean.png" width="1100" height="720" alt="OpenConverter v0.4.1 · Windows" loading="lazy"></span>
       </button>
     </section>
     <section class="wrap region split" id="download">
-      <div class="heading" data-reveal><span class="index">04</span><h2 data-en="Download">下载</h2><p><span class="mono">v0.4.0</span> · Win / Linux x64</p><p data-en="macOS not yet available.">macOS 暂无。</p></div>
+      <div class="heading" data-reveal><span class="index">04</span><h2 data-en="Download">下载</h2><p><span class="mono">v0.4.1</span> · Win / Linux x64</p><p data-en="macOS not yet available.">macOS 暂无。</p></div>
       <div class="downloads" data-reveal>
         <p class="dl-group-label mono">Windows x64</p>
-        <article><div class="package"><strong data-en="Installer">安装版</strong><small>63.18 MB</small><a class="btn primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-setup.exe" aria-label="下载 Windows 安装版" data-label="Download Windows installer"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
-          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>6ceac2372f717196034f30d30a3850485bc16d81e8da4160e402e82ca04904eb</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
+        <article><div class="package"><strong data-en="Installer">安装版</strong><small>86.75 MB</small><a class="btn primary" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.1/openconverter-v0.4.1-final-bundled-qa-setup.exe" aria-label="下载 Windows 安装版" data-label="Download Windows installer"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
+          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>08dc35dcbb62bb8917dbfa4a93435a1e3e97a57a4e6543d16cf7c0b8ba8a4ce8</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
         </article>
-        <article><div class="package"><strong data-en="Portable">便携版</strong><small>63.14 MB</small><a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-windows-x64-portable.exe" aria-label="下载 Windows 便携版" data-label="Download Windows portable"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
-          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>19a710a64370fbb05be7029f288d6dae3b6a965ec8d2f991ea8496561f258da2</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
+        <article><div class="package"><strong data-en="Portable ZIP">便携版 ZIP</strong><small>109.82 MB</small><a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.1/openconverter-v0.4.1-qa-tauri-windows-x64-portable.zip" aria-label="下载 Windows 免安装 ZIP" data-label="Download Windows portable ZIP"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
+          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>3723a463bb3cb9aa253ffb9378343b0a4d5520eeda126f97c24dce8e8f38c3fd</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
         </article>
         <p class="dl-group-label mono">Linux x86_64</p>
-        <article><div class="package"><strong>DEB</strong><small>5.71 MB</small><a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-linux-x64.deb" aria-label="下载 Linux deb" data-label="Download Linux deb"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
-          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>607ba3c72d6ac0a97c7346aaafabcfea6beace4a4c925683944cafc5f915a59a</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
+        <article><div class="package"><strong>DEB</strong><small>5.86 MB</small><a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.1/openconverter-v0.4.1-tauri-linux-x64.deb" aria-label="下载 Linux deb" data-label="Download Linux deb"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
+          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>b308d485064927c1a0970d2c88350a8fde89f5d2b2a973850630c654bcb09dc9</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
         </article>
-        <article><div class="package"><strong>AppImage</strong><small>85.70 MB</small><a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/openconverter-v0.4.0-tauri-linux-x64.AppImage" aria-label="下载 Linux AppImage" data-label="Download Linux AppImage"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
-          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>566c85f4f1ed1f9b069d60e9fcf3dbda10055927afcb6e32a5ecb66bd981b5a0</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
+        <article><div class="package"><strong>AppImage</strong><small>85.83 MB</small><a class="btn outline" href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.1/openconverter-v0.4.1-tauri-linux-x64.AppImage" aria-label="下载 Linux AppImage" data-label="Download Linux AppImage"><span data-en="Download">下载</span><svg><use href="#download-icon"/></svg></a></div>
+          <details class="hash-fold"><summary>SHA-256</summary><div class="hash"><code>b7d24ee6e2e6f57ffad880845376ef2307c7625329a6394e49be94fab677fd85</code><button class="copy-btn" aria-label="复制校验值" data-label="Copy checksum"><svg><use href="#copy"/></svg></button></div></details>
         </article>
-        <p class="dl-note" data-en="Linux .deb depends on ffmpeg; AppImage requires system ffmpeg.">Linux deb 自动依赖 ffmpeg；AppImage 需系统已装 ffmpeg。</p>
-        <div class="links"><a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.0"><span data-en="Release notes">版本说明</span><svg class="external"><use href="#arrow"/></svg></a><a href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt<svg class="external"><use href="#arrow"/></svg></a></div>
+        <p class="dl-note" data-en="Windows portable ZIP must be fully extracted before running and requires Microsoft Edge WebView2 Runtime (bundled with ffmpeg, ffprobe, and yt-dlp 2026.12.12). Linux .deb depends on ffmpeg; AppImage requires system ffmpeg. Online parsing on Linux requires local yt-dlp.">Windows 便携版为免安装 ZIP，需完整解压后运行并依赖系统 Microsoft Edge WebView2 Runtime（随包内置 ffmpeg、ffprobe 与 yt-dlp 2026.12.12）。Linux deb 自动依赖 ffmpeg；AppImage 需系统已装 ffmpeg；Linux 在线解析需本机已装 yt-dlp。</p>
+        <div class="links"><a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.1"><span data-en="Release notes">版本说明</span><svg class="external"><use href="#arrow"/></svg></a><a href="https://github.com/nailong-hub/OpenConverter/releases/download/v0.4.1/SHA256SUMS.txt">SHA256SUMS.txt<svg class="external"><use href="#arrow"/></svg></a></div>
       </div>
     </section>
     <section class="wrap region split" id="faq">
       <div class="heading" data-reveal><span class="index">05</span><h2 data-en="Questions">常见问题</h2></div>
       <div class="questions" data-reveal>
-        <details class="faq-item"><summary data-en="Which platforms and files are tested?">哪些平台和文件已测？</summary><p data-en="Windows x64: 11 tracks (1 NCM, 7 MFLAC, 3 KGG v5). Linux x64 (Debian 12, headless Xvfb): deb install, deb/AppImage launch, native core tests, and real NCM→FLAC verified; MFLAC/KGG auto-detection is Windows-only. No macOS or Android APK yet.">Windows x64 实测 11 首（NCM 1、MFLAC 7、KGG v5 3）；Linux x64（Debian 12 无头 Xvfb）已实测 deb 安装、deb/AppImage 启动、核心单测与真实 NCM→FLAC（MFLAC/KGG 自动检测仅限 Windows）。暂无 macOS 与 Android APK。</p></details>
+        <details class="faq-item"><summary data-en="Which platforms and files are tested?">哪些平台和文件已测？</summary><p data-en="Windows x64: 11 tracks (1 NCM, 7 MFLAC, 3 KGG v5), plus v0.4.1 bundled yt-dlp 2026.12.12 public single-video Bilibili extraction, console-flash and output-reveal fixes, and parallel plain-audio batching. YouTube is not claimed supported; login, CAPTCHA, and DRM are not bypassed. Linux x64 (Debian 12, headless Xvfb): deb install, deb/AppImage launch, native core tests, and real NCM→FLAC verified; MFLAC/KGG auto-detection is Windows-only. Android is planned separately; macOS is not yet available.">Windows x64 实测 11 首（NCM 1、MFLAC 7、KGG v5 3）；v0.4.1 新增内置 yt-dlp 2026.12.12 与独立在线解析入口（公开单视频 Bilibili 已验证；YouTube 当前不声明支持，不绕过登录、验证码或 DRM），并修复 Windows 黑框与输出定位、优化普通音频批处理并发。Linux x64（Debian 12 无头 Xvfb）已实测 deb 安装、deb/AppImage 启动、核心单测与真实 NCM→FLAC（MFLAC/KGG 自动检测仅限 Windows）。Android 后续单独同步；暂无 macOS。</p></details>
         <details class="faq-item"><summary data-en="Does my music leave my computer?">会上传我的音乐吗？</summary><p data-en="No. Audio stays on your computer. Fetching lyrics, cover art or QQ track information may require a connection to the music service.">不会。音频在本机处理，获取歌词、封面或 QQ 音乐曲目信息时会连接相应平台。</p></details>
-        <details class="faq-item"><summary data-en="Why does Windows show an unknown publisher?">为什么 Windows 提示未知发布者？</summary><p data-en="The v0.4.0 binaries are unsigned. Compare the file’s SHA-256 with the release checksum before running it.">v0.4.0 尚未签名。请在运行前核对下载文件的 SHA-256 与发布页校验值。</p></details>
-        <details class="faq-item"><summary data-en="What license covers the source?">源码使用什么许可协议？</summary><p><span data-en="The source is available under the ">源码采用 </span><a href="https://github.com/nailong-hub/OpenConverter/blob/main/LICENSE">MIT + NO CLAUDE License (MITNC-1.0)</a><span data-en=".">。</span></p></details>
+        <details class="faq-item"><summary data-en="Why does Windows show an unknown publisher?">为什么 Windows 提示未知发布者？</summary><p data-en="The v0.4.1 binaries are unsigned. Compare the file’s SHA-256 with the release checksum before running it.">v0.4.1 尚未签名。请在运行前核对下载文件的 SHA-256 与发布页校验值。</p></details>
+        <details class="faq-item"><summary data-en="What license covers the source?">源码使用什么许可协议？</summary><p><span data-en="The source is available under the ">源码采用 </span><a href="https://github.com/nailong-hub/OpenConverter/blob/main/LICENSE">MIT + NO CLAUDE License (MITNC-1.0)</a><span data-en=". The bundled yt-dlp 2026.12.12 on Windows is an independent third-party component under The Unlicense and is not relicensed by MITNC-1.0.">。Windows 包内置的 yt-dlp 2026.12.12 为按 The Unlicense 分发的独立第三方组件，不由 MITNC-1.0 覆盖或再许可。</span></p></details>
       </div>
     </section>
   </main>
   <footer class="wrap"><a class="brand" href="#top"><img src="./assets/mark.svg" alt="" width="26" height="26">OpenConverter</a><span data-en="Only convert music you have the right to use.">仅限转换你有权使用的音乐。</span><a href="https://github.com/nailong-hub/OpenConverter/blob/main/LICENSE">MITNC-1.0</a><a href="https://github.com/nailong-hub/OpenConverter">GitHub<svg class="external"><use href="#arrow"/></svg></a></footer>
-  <dialog id="preview" aria-label="Windows 应用实拍" data-label="Windows application screenshot"><form method="dialog"><span>OpenConverter · Windows x64 · v0.4.0</span><button autofocus aria-label="关闭" data-label="Close">×</button></form><div><img width="1100" height="720" alt="OpenConverter v0.4.0" loading="lazy" src="./assets/desktop-v040-clean.png"></div></dialog>
+  <dialog id="preview" aria-label="Windows 应用实拍" data-label="Windows application screenshot"><form method="dialog"><span>OpenConverter · Windows x64 · v0.4.1</span><button autofocus aria-label="关闭" data-label="Close">×</button></form><div><img width="1100" height="720" alt="OpenConverter v0.4.1" loading="lazy" src="./assets/desktop-v040-clean.png"></div></dialog>
   <div id="toast" role="status" hidden></div>
 </body>
 </html>
