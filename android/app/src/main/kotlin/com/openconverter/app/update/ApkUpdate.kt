@@ -7,9 +7,19 @@ import java.net.URL
 
 object ApkUpdate {
     const val RELEASES = "https://api.github.com/repos/nailong-hub/OpenConverter/releases?per_page=30"
+    const val R2_CDN_PREFIX = "https://dl.openconverter.cv/releases/"
+    private val OPENCONVERTER_RELEASE_URL = Regex(
+        """^https://github\.com/nailong-hub/OpenConverter/releases/download/(.+)$""",
+        RegexOption.IGNORE_CASE,
+    )
 
     fun mirrorUrls(originalUrl: String): List<String> {
-        val urls = mutableListOf(originalUrl)
+        val urls = mutableListOf<String>()
+        val match = OPENCONVERTER_RELEASE_URL.matchEntire(originalUrl)
+        if (match != null) {
+            urls.add("$R2_CDN_PREFIX${match.groupValues[1]}")
+        }
+        urls.add(originalUrl)
         if (originalUrl.startsWith("https://github.com/")) {
             urls.add("https://ghfast.top/$originalUrl")
             urls.add("https://ghproxy.net/$originalUrl")

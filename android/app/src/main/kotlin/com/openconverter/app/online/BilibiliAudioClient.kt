@@ -13,7 +13,7 @@ import java.io.IOException
 
 class BilibiliAudioClient(
     private val http: OnlineHttpPort = JvmOnlineHttpPort(),
-    private val userAgent: String = "OpenConverter-Android/1.4.8",
+    private val userAgent: String = "OpenConverter-Android/1.4.9",
     private val timeoutMs: Int = 20_000,
 ) : OnlineAudioDownloaderPort {
 

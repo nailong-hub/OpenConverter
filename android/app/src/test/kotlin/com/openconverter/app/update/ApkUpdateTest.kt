@@ -73,8 +73,8 @@ class ApkUpdateTest {
                 destination,
                 connect = { urlStr ->
                     attemptedUrls.add(urlStr)
-                    if (urlStr.startsWith("https://github.com/")) {
-                        throw IOException("GitHub timeout")
+                    if (urlStr.startsWith("https://dl.openconverter.cv/") || urlStr.startsWith("https://github.com/")) {
+                        throw IOException("primary timeout")
                     }
                     object : HttpURLConnection(URL(urlStr)) {
                         override fun connect() {}
@@ -87,9 +87,10 @@ class ApkUpdateTest {
                 }
             )
             assertArrayEquals(testData, destination.readBytes())
-            assertTrue(attemptedUrls.size >= 2)
-            assertEquals("https://github.com/nailong-hub/OpenConverter/releases/download/v1.4.5/app.apk", attemptedUrls[0])
-            assertTrue(attemptedUrls[1].contains("ghfast.top") || attemptedUrls[1].contains("ghproxy"))
+            assertTrue(attemptedUrls.size >= 3)
+            assertEquals("https://dl.openconverter.cv/releases/v1.4.5/app.apk", attemptedUrls[0])
+            assertEquals("https://github.com/nailong-hub/OpenConverter/releases/download/v1.4.5/app.apk", attemptedUrls[1])
+            assertTrue(attemptedUrls[2].contains("ghfast.top") || attemptedUrls[2].contains("ghproxy"))
         } finally { root.deleteRecursively() }
     }
 }

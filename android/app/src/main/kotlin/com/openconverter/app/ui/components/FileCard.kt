@@ -180,7 +180,7 @@ fun Cover(uri: String, modifier: Modifier = Modifier) {
                     JvmOnlineHttpPort().getBytes(
                         url = uri,
                         headers = mapOf(
-                            "User-Agent" to "OpenConverter-Android/1.4.8",
+                            "User-Agent" to "OpenConverter-Android/${com.openconverter.app.BuildConfig.VERSION_NAME}",
                             "Referer" to "https://www.bilibili.com/",
                         ),
                         timeoutMs = 8_000,
