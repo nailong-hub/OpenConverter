@@ -26,7 +26,7 @@
     <string name="settings_about">This project is intended solely as a technical tool for audio/file format conversion and does not involve the provision or distribution of any copyrighted content. Users must respect the copyright and legal rights of music works and related content during use. Under no circumstances should this tool be used for actions that infringe upon any copyright or related rights. Any legal liabilities or disputes arising from the use of this tool shall be borne by the user themselves and have no relation to the project authors.</string>
     <string name="settings_version">Version</string>
     <string name="settings_supported">Supported input formats</string>
-    <string name="settings_license">MITNC-1.0 — github.com/nowa277/OpenConverter</string>
+    <string name="settings_license">MITNC-1.0 — github.com/nailong-hub/OpenConverter</string>
     <string name="settings_project">Project</string>
     <string name="settings_source_code">Source</string>
     <string name="settings_report_issue">Feedback</string>

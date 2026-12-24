@@ -28,8 +28,8 @@ data class SettingsUiState(
     ),
     val supportedOutputs: List<String> = listOf("MP3", "FLAC", "WAV", "M4A (AAC)", "OGG (Vorbis)"),
     val deferred: String = "STag 尾部无密钥变体（暂不支持，请反馈脱敏样本）",
-    val githubUrl: String = "https://github.com/nowa277/OpenConverter",
-    val issuesUrl: String = "https://github.com/nowa277/OpenConverter/issues/new",
+    val githubUrl: String = "https://github.com/nailong-hub/OpenConverter",
+    val issuesUrl: String = "https://github.com/nailong-hub/OpenConverter/issues/new",
     val license: String = "LicenseRef-MITNC-1.0",
     val kggKeyCount: Int = 0,
     val kggImporting: Boolean = false,
@@ -43,8 +43,8 @@ data class SettingsUiState(
     val qqCookieError: String? = null,
 ) {
     companion object {
-        const val REPO_URL = "https://github.com/nowa277/OpenConverter"
-        const val ISSUES_URL = "https://github.com/nowa277/OpenConverter/issues/new"
+        const val REPO_URL = "https://github.com/nailong-hub/OpenConverter"
+        const val ISSUES_URL = "https://github.com/nailong-hub/OpenConverter/issues/new"
     }
 }
 
