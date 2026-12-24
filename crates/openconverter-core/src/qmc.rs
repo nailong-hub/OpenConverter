@@ -289,7 +289,7 @@ pub fn detect_key_from_reader<R: Read + Seek>(reader: &mut R, len: u64) -> Resul
             if tail.len() >= 184 {
                 let song_mid = decode_utf16le_trimmed(&tail[28..88]);
                 let raw_filename = decode_utf16le_trimmed(&tail[88..184]);
-                let ext_re = Regex::new(r"(?i)\.(mflac\d*|mgg\d*|mggl)$").unwrap();
+                let ext_re = Regex::new(r"(?i)\.(mflac\d*|mgg\d*|mggl|bkc[a-z0-9]*)$").unwrap();
                 let file_mid = ext_re.replace(&raw_filename, "").into_owned();
                 return Ok(Some(DetectedKey::Musicex {
                     song_mid,
@@ -393,7 +393,7 @@ pub fn fetch_ekey_from_api(
     } else {
         crate::qq_auth::extract_guid_from_cookie(cookie).unwrap_or_else(|| "10000".to_string())
     };
-    let ext_re = Regex::new(r"(?i)\.(mflac\d*|mgg\d*|mggl)$").unwrap();
+    let ext_re = Regex::new(r"(?i)\.(mflac\d*|mgg\d*|mggl|bkc[a-z0-9]*)$").unwrap();
     let target_filename = if ext_re.is_match(raw_filename) {
         raw_filename.to_string()
     } else if file_mid.starts_with("F0") {
@@ -465,6 +465,122 @@ pub fn fetch_ekey_from_api(
         return Err(format!("API rejected request (musicex ekey unavailable, retcode={ret}, result={item_res})"));
     }
     Err("Invalid API response for musicex ekey".to_string())
+}
+
+// =====================================================================
+// QMCv1 static XOR cipher (.qmc0/.qmc3/.qmc4/.qmc6/.qmc8/.qmcflac/.qmcogg)
+// =====================================================================
+
+const QMC1_STATIC_BOX: [u8; 256] = [
+    0x77, 0x48, 0x32, 0x73, 0xde, 0xf2, 0xc0, 0xc8, 0x95, 0xec, 0x30, 0xb2, 0x51, 0xc3, 0xe1, 0xa0,
+    0x9e, 0xe6, 0x9d, 0xcf, 0xfa, 0x7f, 0x14, 0xd1, 0xce, 0xb8, 0xdc, 0xc3, 0x4a, 0x67, 0x93, 0xd6,
+    0x28, 0xc2, 0x91, 0x70, 0xca, 0x8d, 0xa2, 0xa4, 0xf0, 0x08, 0x61, 0x90, 0x7e, 0x6f, 0xa2, 0xe0,
+    0xeb, 0xae, 0x3e, 0xb6, 0x67, 0xc7, 0x92, 0xf4, 0x91, 0xb5, 0xf6, 0x6c, 0x5e, 0x84, 0x40, 0xf7,
+    0xf3, 0x1b, 0x02, 0x7f, 0xd5, 0xab, 0x41, 0x89, 0x28, 0xf4, 0x25, 0xcc, 0x52, 0x11, 0xad, 0x43,
+    0x68, 0xa6, 0x41, 0x8b, 0x84, 0xb5, 0xff, 0x2c, 0x92, 0x4a, 0x26, 0xd8, 0x47, 0x6a, 0x7c, 0x95,
+    0x61, 0xcc, 0xe6, 0xcb, 0xbb, 0x3f, 0x47, 0x58, 0x89, 0x75, 0xc3, 0x75, 0xa1, 0xd9, 0xaf, 0xcc,
+    0x08, 0x73, 0x17, 0xdc, 0xaa, 0x9a, 0xa2, 0x16, 0x41, 0xd8, 0xa2, 0x06, 0xc6, 0x8b, 0xfc, 0x66,
+    0x34, 0x9f, 0xcf, 0x18, 0x23, 0xa0, 0x0a, 0x74, 0xe7, 0x2b, 0x27, 0x70, 0x92, 0xe9, 0xaf, 0x37,
+    0xe6, 0x8c, 0xa7, 0xbc, 0x62, 0x65, 0x9c, 0xc2, 0x08, 0xc9, 0x88, 0xb3, 0xf3, 0x43, 0xac, 0x74,
+    0x2c, 0x0f, 0xd4, 0xaf, 0xa1, 0xc3, 0x01, 0x64, 0x95, 0x4e, 0x48, 0x9f, 0xf4, 0x35, 0x78, 0x95,
+    0x7a, 0x39, 0xd6, 0x6a, 0xa0, 0x6d, 0x40, 0xe8, 0x4f, 0xa8, 0xef, 0x11, 0x1d, 0xf3, 0x1b, 0x3f,
+    0x3f, 0x07, 0xdd, 0x6f, 0x5b, 0x19, 0x30, 0x19, 0xfb, 0xef, 0x0e, 0x37, 0xf0, 0x0e, 0xcd, 0x16,
+    0x49, 0xfe, 0x53, 0x47, 0x13, 0x1a, 0xbd, 0xa4, 0xf1, 0x40, 0x19, 0x60, 0x0e, 0xed, 0x68, 0x09,
+    0x06, 0x5f, 0x4d, 0xcf, 0x3d, 0x1a, 0xfe, 0x20, 0x77, 0xe4, 0xd9, 0xda, 0xf9, 0xa4, 0x2b, 0x76,
+    0x1c, 0x71, 0xdb, 0x00, 0xbc, 0xfd, 0x0c, 0x6c, 0xa5, 0x47, 0xf7, 0xf6, 0x00, 0x79, 0x4a, 0x11,
+];
+
+fn qmc1_mask_byte(offset: u64) -> u8 {
+    let idx = if offset < 32_768 {
+        offset
+    } else {
+        offset % MAP_OFFSET_BOUNDARY
+    };
+    let sq = idx.wrapping_mul(idx).wrapping_add(27) & 0xff;
+    QMC1_STATIC_BOX[sq as usize]
+}
+
+pub fn apply_v1_mask_range(buf: &mut [u8], start_offset: u64) {
+    for (i, b) in buf.iter_mut().enumerate() {
+        *b ^= qmc1_mask_byte(start_offset + i as u64);
+    }
+}
+
+pub fn decrypt_v1_buffer(input: &[u8]) -> Vec<u8> {
+    let mut out = input.to_vec();
+    apply_v1_mask_range(&mut out, 0);
+    out
+}
+
+pub fn decode_v1_file(input_path: &Path, output_dir: &Path) -> Result<QmcDecodeResult> {
+    fs::create_dir_all(output_dir).map_err(|e| e.to_string())?;
+    let ext = input_path
+        .extension()
+        .map(|s| format!(".{}", s.to_string_lossy().to_ascii_lowercase()))
+        .unwrap_or_default();
+    let expected_fmt = match ext.as_str() {
+        ".qmcflac" => "flac",
+        ".qmcogg" => "ogg",
+        _ => "mp3",
+    };
+    let stem = input_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "audio".to_string());
+    let tmp_path = output_dir.join(format!(".{stem}.qmc1.oc-partial"));
+
+    let mut in_file = File::open(input_path).map_err(|e| e.to_string())?;
+    let mut out_file = File::create(&tmp_path).map_err(|e| e.to_string())?;
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut probe = Vec::with_capacity(16);
+    let mut offset = 0u64;
+
+    loop {
+        let n = match in_file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) => {
+                drop(out_file);
+                let _ = fs::remove_file(&tmp_path);
+                return Err(e.to_string());
+            }
+        };
+        apply_v1_mask_range(&mut buf[..n], offset);
+        if probe.len() < 16 {
+            let take = (16 - probe.len()).min(n);
+            probe.extend_from_slice(&buf[..take]);
+        }
+        if let Err(e) = out_file.write_all(&buf[..n]) {
+            drop(out_file);
+            let _ = fs::remove_file(&tmp_path);
+            return Err(e.to_string());
+        }
+        offset += n as u64;
+    }
+    drop(out_file);
+
+    let Some(format) = sniff_audio_format(&probe) else {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(format!(
+            "QMCv1 解密失败：解密结果不是可识别的音频流（预期 {expected_fmt}）。文件可能已损坏，或并非 QMCv1 加密缓存。"
+        ));
+    };
+
+    let output_path = output_dir.join(format!("{stem}.{format}"));
+    if output_path.exists() {
+        let _ = fs::remove_file(&output_path);
+    }
+    fs::rename(&tmp_path, &output_path).map_err(|e| {
+        let _ = fs::remove_file(&tmp_path);
+        e.to_string()
+    })?;
+
+    Ok(QmcDecodeResult {
+        output_path,
+        format: format.to_string(),
+        fetched_from_api: false,
+        used_cache: false,
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -766,6 +882,31 @@ mod tests {
         assert!(res.used_cache);
         let recovered = fs::read(&res.output_path).unwrap();
         assert_eq!(recovered, flac);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn qmc_v1_roundtrip_across_0x7fff_and_rejects_corrupt_input() {
+        let mut plain = b"ID3\x04\x00\x00\x00\x00\x00\x00".to_vec();
+        plain.extend((0..70_000).map(|i| ((i * 7 + 19) & 0xff) as u8));
+        let enc = decrypt_v1_buffer(&plain);
+        assert_eq!(decrypt_v1_buffer(&enc), plain);
+
+        let tmp = std::env::temp_dir().join(format!("oc-qmc1-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let in_path = tmp.join("track.qmc0");
+        fs::write(&in_path, &enc).unwrap();
+        let res = decode_v1_file(&in_path, &tmp.join("out")).unwrap();
+        assert_eq!(res.format, "mp3");
+        assert_eq!(fs::read(&res.output_path).unwrap(), plain);
+
+        let bad_path = tmp.join("corrupt.qmc0");
+        fs::write(&bad_path, b"not-valid-qmc-audio-data").unwrap();
+        let err = decode_v1_file(&bad_path, &tmp.join("out")).unwrap_err();
+        assert!(err.contains("QMCv1 解密失败"));
+
         let _ = fs::remove_dir_all(&tmp);
     }
 }

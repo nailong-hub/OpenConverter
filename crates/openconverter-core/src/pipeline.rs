@@ -5,10 +5,13 @@ use crate::crypto_util::Result;
 use crate::ffmpeg;
 use crate::kgg;
 use crate::kgg_keys::{self, AutoScanReport};
+use crate::kgm;
+use crate::kwm;
 use crate::lyrics::{self, DEFAULT_THRESHOLD};
 use crate::ncm;
 use crate::qmc::{self, QmcDecodeOptions};
 use crate::qq_auth::{self, QqSession};
+use crate::uc;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -267,6 +270,26 @@ pub fn convert_one(
     convert_one_with_progress(input_path, output_dir, cfg, ctx, None)
 }
 
+fn detect_input_ext_and_stem(path: &Path) -> (String, String) {
+    let fname = path
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if fname.len() > ".kgg.flac".len() && fname.to_ascii_lowercase().ends_with(".kgg.flac") {
+        let stem = fname[..fname.len() - ".kgg.flac".len()].to_string();
+        return (".kgg.flac".to_string(), stem);
+    }
+    let ext = path
+        .extension()
+        .map(|s| format!(".{}", s.to_string_lossy().to_ascii_lowercase()))
+        .unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "output".to_string());
+    (ext, stem)
+}
+
 pub fn convert_one_with_progress(
     input_path: &Path,
     output_dir: &Path,
@@ -276,14 +299,7 @@ pub fn convert_one_with_progress(
 ) -> Result<ConvertResult> {
     let started = Instant::now();
     fs::create_dir_all(output_dir).map_err(|e| e.to_string())?;
-    let ext = input_path
-        .extension()
-        .map(|s| format!(".{}", s.to_string_lossy().to_ascii_lowercase()))
-        .unwrap_or_default();
-    let stem = input_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
+    let (ext, stem) = detect_input_ext_and_stem(input_path);
     let final_audio = output_dir.join(format!("{stem}.{}", cfg.format));
 
     // Plain audio fast path (incl. .m4s -> .m4a lossless remux).
@@ -395,11 +411,17 @@ pub fn convert_one_with_progress(
             let cs = if r.cover_path.is_some() { Some("embedded".to_string()) } else { None };
             (r.output_path, r.format, r.tags, r.cover_path, r.music_id, None, cs)
         }
-        ".mflac" | ".mflac0" | ".mflac2" | ".mflac4" | ".mgg" | ".mgg1" | ".mgg2" | ".mgg4" | ".mggl" => {
+        ".qmc0" | ".qmc3" | ".qmc4" | ".qmc6" | ".qmc8" | ".qmcflac" | ".qmcogg" => {
+            let r = qmc::decode_v1_file(input_path, &staging_dir)?;
+            (r.output_path, r.format, BTreeMap::new(), None, None, None, None)
+        }
+        ".mflac" | ".mflac0" | ".mflac2" | ".mflac4" | ".mgg" | ".mgg1" | ".mgg2" | ".mgg4"
+        | ".mggl" | ".bkc" | ".bkcmp3" | ".bkcflac" | ".bkcogg" | ".bkcm4a" | ".bkcwav"
+        | ".bkcwma" | ".bkcape" => {
             let (r, src) = decode_qmc_with_auto_session(input_path, &staging_dir, cfg, ctx)?;
             (r.output_path, r.format, BTreeMap::new(), None, None, src, None)
         }
-        ".kgg" => {
+        ".kgg" | ".kgg.flac" => {
             let keys = ctx.ensure_kgg_keys(cfg.kgg_keys_path.as_deref(), false).clone();
             let r = match kgg::decode_file(input_path, &staging_dir, &keys) {
                 Ok(ok) => ok,
@@ -420,8 +442,20 @@ pub fn convert_one_with_progress(
             };
             (r.output_path, r.format, BTreeMap::new(), None, None, src, None)
         }
+        ".uc" => {
+            let r = uc::decode_file(input_path, &staging_dir)?;
+            (r.output_path, r.format, BTreeMap::new(), None, r.song_id, None, None)
+        }
+        ".kwm" => {
+            let r = kwm::decode_file(input_path, &staging_dir)?;
+            (r.output_path, r.format, BTreeMap::new(), None, None, None, None)
+        }
+        ".kgm" | ".kgma" | ".vpr" => {
+            let r = kgm::decode_file(input_path, &staging_dir)?;
+            (r.output_path, r.format, BTreeMap::new(), None, None, None, None)
+        }
         other => {
-            return Err(format!("该格式 ({other}) 尚未迁入 Rust 核心；当前 Tauri 版保障 .ncm / .mflac / .mgg* / .kgg 及常见明文音频"));
+            return Err(format!("暂不支持该格式 ({other})"));
         }
     };
 
@@ -484,12 +518,6 @@ pub fn convert_one_with_progress(
     } else {
         None
     };
-
-    let stem = input_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".to_string());
-    let final_audio = output_dir.join(format!("{stem}.{}", cfg.format));
 
     let reencoded;
     if decrypted_ext == cfg.format {
@@ -568,6 +596,26 @@ pub fn convert_one_with_progress(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detect_input_ext_and_stem_handles_compound_kgg_flac() {
+        assert_eq!(
+            detect_input_ext_and_stem(Path::new("/tmp/song.kgg.flac")),
+            (".kgg.flac".to_string(), "song".to_string())
+        );
+        assert_eq!(
+            detect_input_ext_and_stem(Path::new("C:\\music\\Track.KGG.FLAC")),
+            (".kgg.flac".to_string(), "Track".to_string())
+        );
+        assert_eq!(
+            detect_input_ext_and_stem(Path::new("/tmp/song.flac")),
+            (".flac".to_string(), "song".to_string())
+        );
+        assert_eq!(
+            detect_input_ext_and_stem(Path::new("/tmp/a.b.qmc0")),
+            (".qmc0".to_string(), "a.b".to_string())
+        );
+    }
 
     #[test]
     fn merge_tags_preserves_probed_and_overrides_case_insensitively() {
