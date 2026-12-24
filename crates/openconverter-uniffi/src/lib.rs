@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn exposes_crate_version_and_rejects_bad_inputs() {
-        assert_eq!(core_version(), "0.4.0");
+        assert_eq!(core_version(), env!("CARGO_PKG_VERSION"));
         assert!(ncm_decrypt_buffer(b"BAD".to_vec()).is_err());
         assert!(qmc_decrypt_buffer(Vec::new(), None).is_err());
         assert!(kgg_parse_header(b"short".to_vec()).is_err());

@@ -63,6 +63,7 @@ pub fn extract_guid_from_cookie(cookie: &str) -> Option<String> {
     if is_safe_guid(&g) { Some(g) } else { None }
 }
 
+#[cfg(any(windows, test))]
 fn is_safe_key(s: &str) -> bool {
     (16..=512).contains(&s.len())
         && s.bytes()
@@ -75,12 +76,14 @@ fn is_safe_guid(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 
+#[cfg(any(windows, test))]
 fn take_printable_ascii(s: &str) -> String {
     s.chars()
         .take_while(|c| (' '..='~').contains(c))
         .collect()
 }
 
+#[cfg(any(windows, test))]
 fn extract_value<'a>(line: &'a str, key: &str) -> String {
     let Some(pos) = line.find(key) else {
         return String::new();
@@ -96,6 +99,7 @@ fn extract_value<'a>(line: &'a str, key: &str) -> String {
         .to_string()
 }
 
+#[cfg(any(windows, test))]
 fn normalize_uin(raw: &str) -> Option<String> {
     let t = raw.strip_prefix('o').unwrap_or(raw).trim_start_matches('0');
     if (5..=22).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit()) {
@@ -105,6 +109,7 @@ fn normalize_uin(raw: &str) -> Option<String> {
     }
 }
 
+#[cfg(any(windows, test))]
 fn pick_uin(line: &str) -> Option<String> {
     for k in [
         "qqmusic_uin=",
@@ -122,6 +127,7 @@ fn pick_uin(line: &str) -> Option<String> {
     None
 }
 
+#[cfg(any(windows, test))]
 #[derive(Clone)]
 struct RawCand {
     key: String,
@@ -130,6 +136,7 @@ struct RawCand {
     has_paired_uin: bool,
 }
 
+#[cfg(any(windows, test))]
 fn collect_line_candidates(
     line: &str,
     by_key: &mut std::collections::HashMap<String, RawCand>,
@@ -167,6 +174,7 @@ fn collect_line_candidates(
     }
 }
 
+#[cfg(any(windows, test))]
 fn build_sorted_sessions(
     by_key: std::collections::HashMap<String, RawCand>,
     uins: std::collections::BTreeSet<String>,
