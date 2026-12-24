@@ -1,37 +1,44 @@
 <div align="center">
 
+<br />
+
 <a href="https://openconverter.cv">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme-hero-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/readme-hero-light.svg">
-    <img src="./assets/readme-hero-dark.svg" alt="OpenConverter — 本地无损音频转换与 Bilibili 单视频提取" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand-wordmark.png">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/brand-wordmark-light.png">
+    <img src="./assets/brand-wordmark-light.png" alt="OpenConverter" width="480">
   </picture>
 </a>
 
+<br />
+<br />
+
 ### 把你的音乐留在本机
 
-**本地解密无损音频 · 保留标签/封面/歌词 · 公开 Bilibili 单视频提取 · 零音频上传**
-
 <p>
-  <a href="https://openconverter.cv"><strong>官网 openconverter.cv</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#下载">立即下载</a>
-  &nbsp;·&nbsp;
-  <a href="#支持格式">支持格式</a>
-  &nbsp;·&nbsp;
-  <a href="./README_EN.md">English</a>
+  基于 <strong>Rust 核心</strong> 的跨平台无损音频工具 —— 本地解密加密音频，保留标签、封面与歌词，支持公开 Bilibili 单视频音频提取，<strong>零音频上传</strong>。
 </p>
 
-[![Desktop v0.4.1](https://img.shields.io/badge/Desktop-v0.4.1-1db954?style=flat-square)](https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.1)
-[![Android v1.4.9](https://img.shields.io/badge/Android-v1.4.9-3ddc84?style=flat-square)](https://github.com/nailong-hub/OpenConverter/releases/tag/v1.4.9-android)
-[![CDN dl.openconverter.cv](https://img.shields.io/badge/CDN-R2%20dl.openconverter.cv-f38020?style=flat-square&logo=cloudflare&logoColor=white)](https://openconverter.cv/#download)
-[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-24292e?style=flat-square)](./LICENSE)
+<p>
+  <a href="https://openconverter.cv"><img src="https://img.shields.io/badge/Website-openconverter.cv-1db954?style=for-the-badge&labelColor=161b22" alt="Website"></a>
+  <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.1"><img src="https://img.shields.io/badge/Desktop-v0.4.1-1db954?style=for-the-badge&labelColor=161b22" alt="Desktop v0.4.1"></a>
+  <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v1.4.9-android"><img src="https://img.shields.io/badge/Android-v1.4.9-3ddc84?style=for-the-badge&labelColor=161b22" alt="Android v1.4.9"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-30363d?style=for-the-badge&labelColor=161b22" alt="License MITNC-1.0"></a>
+</p>
+
+<p>
+  <a href="https://openconverter.cv"><strong>官方网站</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#下载">立即下载</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#支持格式">支持格式</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="./README_EN.md">English</a>
+</p>
 
 </div>
 
 ---
-
-OpenConverter 是一款基于 **Rust 核心**的跨平台音频工具：在桌面端（Tauri 2）与 Android 端本地将加密音频还原为 FLAC 等标准格式，并支持公开 Bilibili 单视频音频提取。
 
 ## 下载
 
@@ -61,7 +68,7 @@ OpenConverter 是一款基于 **Rust 核心**的跨平台音频工具：在桌�
 <details>
 <summary>平台说明、合规边界与构建方式</summary>
 
-- **Windows**：未代码签名（SmartScreen 提示请核对 SHA-256）；免安装 ZIP 需完整解压并依赖 WebView2 Runtime，见 [docs/windows-portable.md](./docs/windows-portable.md)。
+- **Windows**：未代码签名（SmartScreen 提示请核对 SHA-256）；免安装 ZIP 需完整解压并依赖 WebView2 Runtime。
 - **Linux**：`.deb` 自动依赖 `ffmpeg`；`.AppImage` 需系统 `ffmpeg`；在线提取需本机 `yt-dlp`。Debian 12（无头 Xvfb）已测安装、启动、核心单测与真实 `.ncm → FLAC`。
 - **Android**：`v1.4.9-android` 内置 Rust UniFFI 库、B 站公开单视频提取、浅/深主题 UI 与封面 LRU 缓存，以及 `dl.openconverter.cv` 优先更新镜像；保留 R8 debug 签名（与 `v1.4.7` / `v1.4.8` 同证书，可覆盖安装）。已过 49 suites / 249 项 JVM 单测与 HUAWEI `CDY-AN00`（Android 10）真机实测。
 - **合规边界**：不声明支持 YouTube（Android 端明确拦截）；不绕过登录、验证码、付费或 DRM，不上传音频至任何自建服务器。
@@ -71,4 +78,4 @@ OpenConverter 是一款基于 **Rust 核心**的跨平台音频工具：在桌�
 
 ---
 
-<sub>协议：[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)（源码可用）。Windows 包内置第三方组件 `yt-dlp.exe` 2026.12.12 遵循 The Unlicense，见 [docs/third-party-yt-dlp-2026.12.12.txt](./docs/third-party-yt-dlp-2026.12.12.txt)。</sub>
+<sub>协议：[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)（源码可用）。Windows 包内置第三方组件 `yt-dlp.exe` 2026.12.12 遵循 The Unlicense，见 [scripts/win-deps/yt-dlp.NOTICE.txt](./scripts/win-deps/yt-dlp.NOTICE.txt)。</sub>

@@ -25,9 +25,7 @@ build/original-app/
 build/*.img
 
 # Documentation (internal planning/spec/notes — not part of the shipped project)
-docs/*
-!docs/third-party-yt-dlp-2026.12.12.txt
-!docs/windows-portable.md
+docs/
 implementation_plan.md
 walkthrough.md
 task.md

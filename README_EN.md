@@ -1,37 +1,44 @@
 <div align="center">
 
+<br />
+
 <a href="https://openconverter.cv">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme-hero-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/readme-hero-light.svg">
-    <img src="./assets/readme-hero-dark.svg" alt="OpenConverter — Local lossless audio decryption and public Bilibili extraction" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand-wordmark.png">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/brand-wordmark-light.png">
+    <img src="./assets/brand-wordmark-light.png" alt="OpenConverter" width="480">
   </picture>
 </a>
 
+<br />
+<br />
+
 ### Keep Your Music Local
 
-**Local lossless decryption · Tags, covers & lyrics preserved · Public Bilibili extraction · Zero audio upload**
-
 <p>
-  <a href="https://openconverter.cv"><strong>openconverter.cv</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#downloads">Downloads</a>
-  &nbsp;·&nbsp;
-  <a href="#supported-formats">Formats</a>
-  &nbsp;·&nbsp;
-  <a href="./README.md">简体中文</a>
+  A <strong>Rust-powered</strong> cross-platform lossless audio tool — decrypt local encrypted audio with tags, covers &amp; lyrics preserved, plus public single-video Bilibili extraction and <strong>zero audio upload</strong>.
 </p>
 
-[![Desktop v0.4.1](https://img.shields.io/badge/Desktop-v0.4.1-1db954?style=flat-square)](https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.1)
-[![Android v1.4.9](https://img.shields.io/badge/Android-v1.4.9-3ddc84?style=flat-square)](https://github.com/nailong-hub/OpenConverter/releases/tag/v1.4.9-android)
-[![CDN dl.openconverter.cv](https://img.shields.io/badge/CDN-R2%20dl.openconverter.cv-f38020?style=flat-square&logo=cloudflare&logoColor=white)](https://openconverter.cv/#download)
-[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-24292e?style=flat-square)](./LICENSE)
+<p>
+  <a href="https://openconverter.cv"><img src="https://img.shields.io/badge/Website-openconverter.cv-1db954?style=for-the-badge&labelColor=161b22" alt="Website"></a>
+  <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v0.4.1"><img src="https://img.shields.io/badge/Desktop-v0.4.1-1db954?style=for-the-badge&labelColor=161b22" alt="Desktop v0.4.1"></a>
+  <a href="https://github.com/nailong-hub/OpenConverter/releases/tag/v1.4.9-android"><img src="https://img.shields.io/badge/Android-v1.4.9-3ddc84?style=for-the-badge&labelColor=161b22" alt="Android v1.4.9"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-30363d?style=for-the-badge&labelColor=161b22" alt="License MITNC-1.0"></a>
+</p>
+
+<p>
+  <a href="https://openconverter.cv"><strong>Website</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#downloads">Downloads</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#supported-formats">Formats</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="./README.md">简体中文</a>
+</p>
 
 </div>
 
 ---
-
-OpenConverter is a **Rust-powered** cross-platform audio tool for desktop (Tauri 2) and Android that decrypts local encrypted audio into standard FLAC and extracts audio from public single-video Bilibili links.
 
 ## Downloads
 
@@ -61,7 +68,7 @@ Checksums: Desktop [v0.4.1 SHA256SUMS.txt](https://dl.openconverter.cv/releases/
 <details>
 <summary>Platform notes, compliance, and build</summary>
 
-- **Windows**: Unsigned (check SHA-256 on SmartScreen prompts). Extract the portable ZIP completely; requires WebView2 Runtime — see [docs/windows-portable.md](./docs/windows-portable.md).
+- **Windows**: Unsigned (check SHA-256 on SmartScreen prompts). Extract the portable ZIP completely; requires WebView2 Runtime.
 - **Linux**: `.deb` depends on `ffmpeg`; `.AppImage` needs system `ffmpeg`; online extraction needs local `yt-dlp`. Verified on Debian 12 (headless Xvfb): install, launch, core tests, and real `.ncm → FLAC`.
 - **Android**: `v1.4.9-android` ships Rust UniFFI libs, public Bilibili extraction, Light/Dark UI polish with cover LRU cache, and `dl.openconverter.cv` update fallback; R8 debug-signed with the same cert as `v1.4.7` / `v1.4.8` for in-place upgrade. Verified by 49 suites / 249 JVM tests and on HUAWEI `CDY-AN00` (Android 10).
 - **Scope & compliance**: YouTube is not claimed supported (explicitly rejected on Android). No bypass of login walls, CAPTCHAs, paywalls, or DRM. Zero audio uploads.
@@ -71,4 +78,4 @@ Checksums: Desktop [v0.4.1 SHA256SUMS.txt](https://dl.openconverter.cv/releases/
 
 ---
 
-<sub>License: [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE) (source-available). The bundled `yt-dlp.exe` 2026.12.12 on Windows is an independent third-party component under The Unlicense; see [docs/third-party-yt-dlp-2026.12.12.txt](./docs/third-party-yt-dlp-2026.12.12.txt).</sub>
+<sub>License: [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE) (source-available). The bundled `yt-dlp.exe` 2026.12.12 on Windows is an independent third-party component under The Unlicense; see [scripts/win-deps/yt-dlp.NOTICE.txt](./scripts/win-deps/yt-dlp.NOTICE.txt).</sub>
