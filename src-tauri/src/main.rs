@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use openconverter_core::plain_batch::{default_jobs, run_plain_batch};
 use openconverter_core::{
     convert_one_with_progress, ffmpeg, kgg_keys, qq_auth, ConvertConfig, SessionContext,
     PLAIN_AUDIO_EXTS,
@@ -8,7 +9,6 @@ use serde_json::{json, Map, Value};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -38,10 +38,43 @@ struct AppState {
     app_data_dir: PathBuf,
     // Shared across batch jobs; QQ Music session stays strictly in memory (never written to config).
     session_ctx: Arc<Mutex<SessionContext>>,
-    cancel_flag: Arc<AtomicBool>,
+    batches: Arc<BatchControl>,
     job_counter: AtomicU64,
     config_lock: Mutex<()>,
-    history_lock: Mutex<()>,
+    history_lock: Arc<Mutex<()>>,
+}
+
+// One live batch per window bridge. A rejected start must never reset a cancellation.
+#[derive(Default)]
+struct BatchControl(Mutex<Option<Arc<AtomicBool>>>);
+
+struct BatchGuard {
+    control: Arc<BatchControl>,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl BatchControl {
+    fn begin(self: &Arc<Self>) -> Result<BatchGuard, String> {
+        let mut active = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if active.is_some() {
+            return Err("A conversion batch is already running".into());
+        }
+        let cancelled = Arc::new(AtomicBool::new(false));
+        *active = Some(cancelled.clone());
+        Ok(BatchGuard { control: self.clone(), cancelled })
+    }
+
+    fn cancel(&self) {
+        if let Some(flag) = self.0.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            flag.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Drop for BatchGuard {
+    fn drop(&mut self) {
+        *self.control.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
 }
 
 fn default_config() -> Map<String, Value> {
@@ -221,47 +254,8 @@ fn cfg_str(cfg: &Map<String, Value>, key: &str) -> String {
         .to_string()
 }
 
-fn show_in_folder(path_str: &str) -> Value {
-    let p = Path::new(path_str);
-    #[cfg(windows)]
-    {
-        if p.exists() {
-            let arg = format!("/select,{}", p.display());
-            let ok = Command::new("explorer.exe").arg(arg).spawn().is_ok();
-            return json!({ "ok": ok });
-        }
-        if let Some(parent) = p.parent().filter(|d| d.exists()) {
-            let ok = Command::new("explorer.exe").arg(parent).spawn().is_ok();
-            return json!({ "ok": ok, "fallback": true });
-        }
-        return json!({ "ok": false });
-    }
-    #[cfg(not(windows))]
-    {
-        let target = if p.exists() { p } else { p.parent().unwrap_or(p) };
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        let ok = Command::new(opener).arg(target).spawn().is_ok();
-        json!({ "ok": ok })
-    }
-}
-
-fn open_path(path_str: &str) -> Value {
-    let p = Path::new(path_str);
-    if !p.exists() {
-        return json!({ "ok": false });
-    }
-    #[cfg(windows)]
-    {
-        let ok = Command::new("explorer.exe").arg(p).spawn().is_ok();
-        return json!({ "ok": ok });
-    }
-    #[cfg(not(windows))]
-    {
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        let ok = Command::new(opener).arg(p).spawn().is_ok();
-        json!({ "ok": ok })
-    }
-}
+mod online_audio;
+mod shell_reveal;
 
 fn input_picker_extensions() -> (Vec<String>, Vec<String>) {
     let enc: Vec<String> = SUPPORTED_ENCRYPTED_EXTS
@@ -274,6 +268,327 @@ fn input_picker_extensions() -> (Vec<String>, Vec<String>) {
         .map(|e| e.trim_start_matches('.').to_string())
         .collect();
     (enc, plain)
+}
+
+fn bundled_ytdlp_candidates(app: &AppHandle) -> Vec<online_audio::BundledYtdlp> {
+    let mut paths = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            paths.push(dir.join("yt-dlp.exe"));
+            paths.push(dir.join("resources").join("yt-dlp.exe"));
+        }
+    }
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        paths.push(resource_dir.join("yt-dlp.exe"));
+    }
+    paths.dedup();
+    paths.into_iter().map(|path| online_audio::BundledYtdlp {
+        path,
+        expected_sha256: "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6".into(),
+        expected_version: "2026.12.12".into(),
+    }).collect()
+}
+
+fn configured_ytdlp_path(cfg_map: &Map<String, Value>) -> Option<PathBuf> {
+    let raw = cfg_str(cfg_map, "ytdlpPath");
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(trimmed))
+    }
+}
+
+/// Resolve the `ytdlpPath` override semantics for `ytdlp:status`:
+/// - When the request explicitly provides a `"ytdlpPath"` string, honor it directly (empty string
+///   means probe `PATH` only, never fall back to saved config).
+/// - When omitted or `null`, use the saved `config.ytdlpPath` (falling back to `PATH` if empty).
+fn status_ytdlp_override(data: Option<&Value>, cfg_map: &Map<String, Value>) -> Option<PathBuf> {
+    if let Some(raw) = data
+        .and_then(|v| v.get("ytdlpPath"))
+        .and_then(Value::as_str)
+    {
+        let trimmed = raw.trim();
+        return if trimmed.is_empty() {
+            None
+        } else {
+            Some(PathBuf::from(trimmed))
+        };
+    }
+    configured_ytdlp_path(cfg_map)
+}
+
+fn convert_link_item_with_runner<F>(
+    idx: usize,
+    job_id: &str,
+    item: &Value,
+    out_path: &Path,
+    conv_cfg: &ConvertConfig,
+    ytdlp_path: Option<&Path>,
+    bundled_ytdlp: &[online_audio::BundledYtdlp],
+    cancel_flag: &AtomicBool,
+    app_data_dir: &Path,
+    history_lock: &Mutex<()>,
+    emit: &mut impl FnMut(Value),
+    run: F,
+) -> Value
+where
+    F: FnOnce(
+        &online_audio::OnlineConvertRequest,
+        &AtomicBool,
+        &mut dyn FnMut(online_audio::OnlineProgress),
+    ) -> Result<online_audio::OnlineConvertResult, online_audio::OnlineAudioError>,
+{
+    let display_path = item
+        .get("displayPath")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let url = item
+        .get("url")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let preferred_title = item
+        .get("title")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+    let input_name = if !display_path.is_empty() {
+        display_path.clone()
+    } else if let Some(ref title) = preferred_title {
+        title.clone()
+    } else {
+        "online-audio".to_string()
+    };
+
+    emit(json!({
+        "jobId": job_id,
+        "filePath": display_path,
+        "stage": "queued",
+        "percent": 0.0,
+    }));
+
+    if cancel_flag.load(Ordering::SeqCst) {
+        emit(json!({
+            "jobId": job_id,
+            "filePath": display_path,
+            "stage": "cancelled",
+            "percent": null,
+        }));
+        return json!({
+            "jobId": job_id,
+            "inputPath": display_path,
+            "cancelled": true,
+        });
+    }
+
+    let req = online_audio::OnlineConvertRequest {
+        url,
+        preferred_title,
+        output_dir: out_path.to_path_buf(),
+        format: conv_cfg.format.clone(),
+        quality: conv_cfg.quality.clone(),
+        ytdlp_path: ytdlp_path.map(Path::to_path_buf),
+        bundled_ytdlp: bundled_ytdlp.to_vec(),
+        ffmpeg_bin: conv_cfg.ffmpeg_bin.clone(),
+        ffprobe_bin: Some(conv_cfg.ffprobe_bin.clone()),
+        download_timeout: online_audio::DEFAULT_DOWNLOAD_TIMEOUT,
+        transcode_timeout: online_audio::DEFAULT_TRANSCODE_TIMEOUT,
+    };
+
+    let mut progress_cb = |progress: online_audio::OnlineProgress| {
+        emit(json!({
+            "jobId": job_id,
+            "filePath": display_path,
+            "stage": progress.stage.as_str(),
+            "percent": progress.percent,
+        }));
+    };
+
+    match run(&req, cancel_flag, &mut progress_cb) {
+        Ok(res) => {
+            let output_str = res.output_path.display().to_string();
+            let out_name = res
+                .output_path
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            emit(json!({
+                "jobId": job_id,
+                "filePath": display_path,
+                "stage": "done",
+                "percent": 100,
+                "outputPath": output_str,
+                "durationMs": res.duration_ms,
+                "warning": null,
+            }));
+            {
+                let _g = history_lock.lock().unwrap_or_else(|e| e.into_inner());
+                let ts = now_ms();
+                append_history(
+                    app_data_dir,
+                    &json!({
+                        "id": format!("h-{ts}-{idx}"),
+                        "inputName": input_name,
+                        "outputName": out_name,
+                        "outputPath": output_str,
+                        "targetFormat": res.format,
+                        "status": "success",
+                        "timestamp": ts,
+                        "durationMs": res.duration_ms,
+                    }),
+                );
+            }
+            json!({
+                "jobId": job_id,
+                "inputPath": display_path,
+                "outputPath": output_str,
+                "format": res.format,
+                "durationMs": res.duration_ms,
+                "warning": null,
+            })
+        }
+        Err(err) if err.is_cancelled() => {
+            emit(json!({
+                "jobId": job_id,
+                "filePath": display_path,
+                "stage": "cancelled",
+                "percent": null,
+            }));
+            json!({
+                "jobId": job_id,
+                "inputPath": display_path,
+                "cancelled": true,
+            })
+        }
+        Err(err) => {
+            let code = err.frontend_code();
+            let msg = err.message;
+            emit(json!({
+                "jobId": job_id,
+                "filePath": display_path,
+                "stage": "error",
+                "percent": null,
+                "error": msg,
+                "errorCode": code,
+            }));
+            {
+                let _g = history_lock.lock().unwrap_or_else(|e| e.into_inner());
+                let ts = now_ms();
+                append_history(
+                    app_data_dir,
+                    &json!({
+                        "id": format!("h-{ts}-{idx}"),
+                        "inputName": input_name,
+                        "targetFormat": conv_cfg.format,
+                        "status": "error",
+                        "error": msg,
+                        "timestamp": ts,
+                    }),
+                );
+            }
+            json!({
+                "jobId": job_id,
+                "inputPath": display_path,
+                "error": msg,
+                "errorCode": code,
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod plain_batch_tests;
+
+// None leaves the entire batch to the original serial path, including any link objects.
+fn desktop_plain_batch(
+    files: &[Value],
+    out: &Path,
+    config: &ConvertConfig,
+    jobs: usize,
+    base_job_id: u64,
+    cancelled: &AtomicBool,
+    emit: impl Fn(Value) + Sync,
+) -> Option<Vec<Value>> {
+    let inputs = files.iter().map(|item| item.as_str().map(PathBuf::from))
+        .collect::<Option<Vec<_>>>()?;
+    let cfg = ConvertConfig {
+        format: config.format.clone(),
+        quality: config.quality.clone(),
+        ffmpeg_bin: config.ffmpeg_bin.clone(),
+        ffprobe_bin: config.ffprobe_bin.clone(),
+        lyrics_enabled: false,
+        online_cover_enabled: false,
+        ..Default::default()
+    };
+    run_plain_batch(&inputs, out, &cfg.format, jobs, |idx, input, preflight| {
+        let id = format!("job-{}", base_job_id + idx as u64 + 1);
+        let path = &files[idx];
+        let progress = |stage: &str, pct: Option<f64>| {
+            if stage != "done" {
+                emit(json!({ "jobId": id, "filePath": path, "stage": stage, "percent": pct }));
+            }
+        };
+        // The renderer binds filePath to jobId only on the first queued event.
+        progress("queued", Some(0.0));
+        if cancelled.load(Ordering::SeqCst) {
+            progress("cancelled", None);
+            return json!({ "jobId": id, "inputPath": path, "cancelled": true });
+        }
+        // In-flight encoders finish normally; cancellation stops subsequent starts.
+        let result = preflight.and_then(|()| {
+            convert_one_with_progress(input, out, &cfg, &mut SessionContext::default(), Some(&progress))
+        });
+        match result {
+            Ok(r) => {
+                emit(json!({
+                    "jobId": id, "filePath": path, "stage": "done", "percent": 100,
+                    "outputPath": r.output_path, "durationMs": r.duration_ms, "warning": null,
+                }));
+                json!({
+                    "jobId": id, "inputPath": path, "outputPath": r.output_path,
+                    "format": r.format, "durationMs": r.duration_ms, "warning": null,
+                })
+            }
+            Err(err) => {
+                let code = classify_error_code(&err);
+                emit(json!({
+                    "jobId": id, "filePath": path, "stage": "error", "percent": null,
+                    "error": err, "errorCode": code,
+                }));
+                json!({ "jobId": id, "inputPath": path, "error": err, "errorCode": code })
+            }
+        }
+    })
+}
+
+// Only the batch owner writes history, in input order, after joining the workers.
+fn record_plain_history(dir: &Path, results: &[Value], format: &str) {
+    for (index, result) in results.iter().enumerate() {
+        if result["cancelled"] == true {
+            continue;
+        }
+        let name = |value: &Value| value.as_str().and_then(|s| Path::new(s).file_name())
+            .map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let time = now_ms();
+        let mut entry = json!({
+            "id": format!("h-{time}-{index}"), "timestamp": time,
+            "inputName": name(&result["inputPath"]), "targetFormat": format,
+        });
+        if let Some(error) = result.get("error") {
+            entry["status"] = json!("error");
+            entry["error"] = error.clone();
+        } else {
+            entry["status"] = json!("success");
+            entry["outputName"] = json!(name(&result["outputPath"]));
+            entry["outputPath"] = result["outputPath"].clone();
+            entry["durationMs"] = result["durationMs"].clone();
+        }
+        append_history(dir, &entry);
+    }
 }
 
 #[tauri::command]
@@ -514,13 +829,13 @@ async fn oc_invoke(
         }
 
         "file:showInFolder" => {
-            let p = data.as_ref().and_then(|v| v.get("path")).and_then(Value::as_str).unwrap_or("");
-            Ok(show_in_folder(p))
+            let p = data.as_ref().and_then(|v| v.get("path")).and_then(Value::as_str).unwrap_or("").to_string();
+            Ok(shell_reveal::show_in_folder_async(p).await)
         }
 
         "file:openPath" => {
-            let p = data.as_ref().and_then(|v| v.get("path")).and_then(Value::as_str).unwrap_or("");
-            Ok(open_path(p))
+            let p = data.as_ref().and_then(|v| v.get("path")).and_then(Value::as_str).unwrap_or("").to_string();
+            Ok(shell_reveal::open_path_async(p).await)
         }
 
         "win:minimize" => {
@@ -554,17 +869,63 @@ async fn oc_invoke(
             Ok(json!({ "maximized": max }))
         }
 
-        "links:resolve" | "ytdlp:checkUpdate" | "ytdlp:update" => Err(
-            "链接解析 / yt-dlp 尚未迁入 S3 Rust 核心（当前保障 .ncm / .mflac / .mgg* / .kgg 本地转换）"
+        "ytdlp:status" => {
+            let cfg_map = {
+                let _g = state.config_lock.lock().map_err(|e| e.to_string())?;
+                read_config(&state.app_data_dir)
+            };
+            let explicit = status_ytdlp_override(data.as_ref(), &cfg_map);
+            let bundled = bundled_ytdlp_candidates(&app);
+            let status = tauri::async_runtime::spawn_blocking(move || {
+                online_audio::check_ytdlp_status(
+                    &bundled,
+                    explicit.as_deref(),
+                    online_audio::DEFAULT_STATUS_TIMEOUT,
+                )
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+            serde_json::to_value(status).map_err(|e| e.to_string())
+        }
+
+        "links:resolve" => {
+            let url = data
+                .as_ref()
+                .and_then(|v| v.get("url"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let cfg_map = {
+                let _g = state.config_lock.lock().map_err(|e| e.to_string())?;
+                read_config(&state.app_data_dir)
+            };
+            let bundled = bundled_ytdlp_candidates(&app);
+            let opts = online_audio::ResolveOptions {
+                ytdlp_path: configured_ytdlp_path(&cfg_map),
+                bundled_ytdlp: bundled,
+                timeout: online_audio::DEFAULT_RESOLVE_TIMEOUT,
+            };
+            let resolved = tauri::async_runtime::spawn_blocking(move || {
+                let cancel = AtomicBool::new(false);
+                online_audio::resolve_link(&url, &opts, &cancel).map_err(|e| e.message)
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            serde_json::to_value(resolved).map_err(|e| e.to_string())
+        }
+
+        "ytdlp:checkUpdate" | "ytdlp:update" => Err(
+            "桌面版不内置自动下载/更新 yt-dlp；请从官方发布页手动更新并在设置中指定本机 yt-dlp 路径"
                 .to_string(),
         ),
 
         "convert:cancel" | "convert:cancelAll" => {
-            state.cancel_flag.store(true, Ordering::SeqCst);
+            state.batches.cancel();
             Ok(json!({ "ok": true }))
         }
 
         "convert:start" => {
+            let batch = state.batches.begin()?;
             let payload = data.ok_or_else(|| "convert:start payload required".to_string())?;
             let files = payload
                 .get("files")
@@ -619,16 +980,27 @@ async fn oc_invoke(
                 qq_guid_manual: Some(cfg_str(&cfg_map, "qqGuid")).filter(|s| !s.is_empty()),
             };
 
-            state.cancel_flag.store(false, Ordering::SeqCst);
-            let cancel_flag = state.cancel_flag.clone();
+            let ytdlp_path = configured_ytdlp_path(&cfg_map);
+            let history_lock = state.history_lock.clone();
             let session_ctx = state.session_ctx.clone();
             let app_data_dir = state.app_data_dir.clone();
             let app_c = app.clone();
             let base_job_id = state.job_counter.fetch_add(files.len() as u64, Ordering::SeqCst);
 
             let results = tauri::async_runtime::spawn_blocking(move || {
-                let mut out_results = Vec::with_capacity(files.len());
+                // Hold the guard through worker completion even if the invoking future is dropped.
+                let _batch = batch;
+                let cancel_flag = &_batch.cancelled;
                 let out_path = PathBuf::from(&output_dir);
+                if let Some(results) = desktop_plain_batch(
+                    &files, &out_path, &conv_cfg, default_jobs(), base_job_id, cancel_flag,
+                    |event| { let _ = app_c.emit("convert:progress", event); },
+                ) {
+                    let _history = history_lock.lock().unwrap_or_else(|e| e.into_inner());
+                    record_plain_history(&app_data_dir, &results, &format);
+                    return results;
+                }
+                let mut out_results = Vec::with_capacity(files.len());
                 for (idx, item) in files.iter().enumerate() {
                     let job_id = format!("job-{}", base_job_id + idx as u64 + 1);
                     let is_link = item.is_object()
@@ -642,7 +1014,35 @@ async fn oc_invoke(
                         item.as_str().unwrap_or("").to_string()
                     };
 
+                    if is_link {
+                        let mut emit_event = |event: Value| {
+                            let _ = app_c.emit("convert:progress", event);
+                        };
+                        let link_res = convert_link_item_with_runner(
+                            idx,
+                            &job_id,
+                            item,
+                            &out_path,
+                            &conv_cfg,
+                            ytdlp_path.as_deref(),
+                            &bundled_ytdlp_candidates(&app_c),
+                            cancel_flag,
+                            &app_data_dir,
+                            &history_lock,
+                            &mut emit_event,
+                            online_audio::download_and_convert,
+                        );
+                        out_results.push(link_res);
+                        continue;
+                    }
+
                     if cancel_flag.load(Ordering::SeqCst) {
+                        let _ = app_c.emit("convert:progress", json!({
+                            "jobId": job_id,
+                            "filePath": display_path,
+                            "stage": "queued",
+                            "percent": 0.0,
+                        }));
                         let _ = app_c.emit("convert:progress", json!({
                             "jobId": job_id,
                             "filePath": display_path,
@@ -657,30 +1057,18 @@ async fn oc_invoke(
                         continue;
                     }
 
-                    if is_link {
-                        let msg = "链接解析尚未迁入 S3 Rust 核心（当前保障 .ncm / .mflac / .mgg* / .kgg 本地转换）";
-                        let _ = app_c.emit("convert:progress", json!({
-                            "jobId": job_id,
-                            "filePath": display_path,
-                            "stage": "error",
-                            "percent": null,
-                            "error": msg,
-                            "errorCode": "variant_unsupported",
-                        }));
-                        out_results.push(json!({
-                            "jobId": job_id,
-                            "inputPath": display_path,
-                            "error": msg,
-                            "errorCode": "variant_unsupported",
-                        }));
-                        continue;
-                    }
-
                     let input_pb = PathBuf::from(&display_path);
                     let input_name = input_pb
                         .file_name()
                         .map(|s| s.to_string_lossy().into_owned())
                         .unwrap_or_else(|| display_path.clone());
+
+                    let _ = app_c.emit("convert:progress", json!({
+                        "jobId": job_id,
+                        "filePath": display_path,
+                        "stage": "queued",
+                        "percent": 0.0,
+                    }));
 
                     let emit_app = app_c.clone();
                     let emit_job = job_id.clone();
@@ -791,10 +1179,10 @@ fn main() {
             let state = AppState {
                 app_data_dir,
                 session_ctx: Arc::new(Mutex::new(SessionContext::default())),
-                cancel_flag: Arc::new(AtomicBool::new(false)),
+                batches: Arc::new(BatchControl::default()),
                 job_counter: AtomicU64::new(0),
                 config_lock: Mutex::new(()),
-                history_lock: Mutex::new(()),
+                history_lock: Arc::new(Mutex::new(())),
             };
             app.manage(state);
 

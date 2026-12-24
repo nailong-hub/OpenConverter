@@ -26,19 +26,33 @@ const state = {
   autoClearDone: false,
   decoders: null,
   ffmpeg: null, // { ok, version, error }
+  ytdlp: null,  // { ok, bin, source, version, error }
+  savedYtdlpPath: '',
+  ytdlpCheckSeq: 0,
   converting: false,
   view: 'convert',
-  linkResolved: null, // { platform, title, bvid, pages } from links:resolve
+  linkResolved: null, // { platform, url, title, bvid, pages } from links:resolve
+  linkResolvedInput: '',
+};
+
+const onlineState = {
+  resolved: null,
+  resolvedInput: '',
+  format: state.format,
+  quality: state.quality,
+  outputDir: state.outputDir,
 };
 
 // ---------- translations ----------
 const TRANSLATIONS = {
   en: {
     nav_convert: 'Convert',
+    nav_online: 'Online',
     nav_history: 'History',
     nav_settings: 'Settings',
     nav_about: 'About',
     title_convert_audio: 'Convert audio',
+    title_online: 'Online parsing',
     title_history: 'History',
     title_settings: 'Settings',
     title_about: 'About',
@@ -58,6 +72,9 @@ const TRANSLATIONS = {
     btn_save: 'Save',
     btn_browse: 'Browse',
     btn_update_ytdlp: 'Update yt-dlp',
+    btn_check_ytdlp: 'Check yt-dlp',
+    online_options_title: 'Output',
+    online_start: 'Start conversion',
     online_cover_title: 'Fetch cover fallback',
     lyric_threshold_label: 'Match threshold',
     warn_flac_repaired: 'FLAC tail anomaly repaired losslessly ({reason})',
@@ -82,6 +99,8 @@ const TRANSLATIONS = {
     btn_cancel: 'Cancel',
     btn_remove: 'Remove',
     btn_show_in_folder: 'Show in folder',
+    toast_location_failed: 'Could not open the output location. Check that the folder exists and is accessible.',
+    toast_location_fallback: 'Could not select the output file. Opened its folder instead.',
     btn_retry: 'Retry',
     summary_pending: '{n} waiting',
     summary_running: '{done}/{total} done',
@@ -126,26 +145,41 @@ const TRANSLATIONS = {
     toast_cancelled: 'Conversion cancelled',
     toast_added: 'Added {count} file(s)',
     toast_skipped_unsupported: '{count} unsupported file(s) skipped',
+    toast_formats_unavailable: 'Could not load supported formats. Add the files again to retry.',
     toast_init_failed: 'Init failed: {message}',
     toast_settings_saved: 'Settings saved',
     toast_truncated_warn: '{n} file(s) converted with a warning: output shorter than input',
     warn_truncated: 'Output {out}s is shorter than input {inSec}s — the input file may be incomplete',
-    ytdlp_panel_title: 'Link parsing (yt-dlp, optional)',
+    ytdlp_settings_advanced_hint: 'The Online page is the only place to resolve links. The bundled engine is used by default; an optional local executable override is available here.',
+    ytdlp_advanced_summary: 'Advanced: local engine override',
     ytdlp_path_placeholder: 'yt-dlp path (optional; used for YouTube links)',
+    ytdlp_path_placeholder_tauri: 'yt-dlp path (optional; leave empty to use PATH)',
     ytdlp_cookies_placeholder: 'cookies.txt path (optional; for login-required videos)',
     ytdlp_hint: 'Only used for YouTube links. Leave empty to use yt-dlp from PATH. Only for content you are authorized to access (no paywall/region/DRM bypass); cookies stay local and connect directly to the platform.',
+    ytdlp_hint_tauri: 'Used for public single-video YouTube / Bilibili links (no login or cookies). Leave empty to use yt-dlp from PATH. Not auto-downloaded; get official releases at https://github.com/yt-dlp/yt-dlp/releases. Checking only verifies the local binary and does not guarantee site availability.',
+    ytdlp_status_ok: 'yt-dlp {version} found ({source}) — local binary only; site availability still depends on the video',
+    ytdlp_status_source_config: 'configured path',
+    ytdlp_status_source_path: 'PATH',
+    ytdlp_status_missing: 'yt-dlp not found. Configure a local binary or install from https://github.com/yt-dlp/yt-dlp/releases',
+    ytdlp_status_error: 'yt-dlp check failed: {error}',
+    ytdlp_status_unsaved: 'yt-dlp path changed — save settings to apply before resolving links',
+    toast_ytdlp_unsaved: 'You have unsaved yt-dlp path changes in Settings. Save them first before resolving links.',
     status_ready: 'Ready',
     status_queued: 'Waiting',
     status_download: 'Downloading',
     status_decrypt: 'Decrypting',
     status_encode: 'Encoding',
+    link_input_placeholder_tauri: 'https://www.bilibili.com/video/BV... · https://www.youtube.com/watch?v=... (full HTTPS single-video URL)',
     link_resolve: 'Resolve',
     link_add_selected: 'Add to queue',
     link_compliance: 'For personal study and authorized content only — no DRM or paywall circumvention.',
+    link_compliance_tauri: 'Full HTTPS public single-video URLs only (YouTube watch/shorts/youtu.be, Bilibili /video/BV... with optional ?p=N; no bare BV IDs, b23.tv short links, playlists, live streams, or login/cookies). For authorized personal study only — no DRM or paywall circumvention.',
     link_platform_bilibili: 'Bilibili',
     link_platform_youtube: 'YouTube',
     toast_link_added: 'Added {count} item(s) from link',
     toast_link_no_selection: 'Select at least one part',
+    toast_link_no_selection_tauri: 'Select the resolved video first',
+    toast_link_input_changed: 'Link changed — resolve it again before adding to the queue',
     status_done: 'Done',
     status_error: 'Error',
     status_cancelled: 'Cancelled',
@@ -170,10 +204,12 @@ const TRANSLATIONS = {
   },
   zh: {
     nav_convert: '转换',
+    nav_online: '在线解析',
     nav_history: '历史记录',
     nav_settings: '设置',
     nav_about: '关于',
     title_convert_audio: '音频格式转换',
+    title_online: '在线解析',
     title_history: '转换历史',
     title_settings: '设置',
     title_about: '关于',
@@ -193,6 +229,9 @@ const TRANSLATIONS = {
     btn_save: '保存',
     btn_browse: '浏览',
     btn_update_ytdlp: '在线更新',
+    btn_check_ytdlp: '检测 yt-dlp',
+    online_options_title: '输出',
+    online_start: '开始转换',
     online_cover_title: '缺失封面时联网补全',
     lyric_threshold_label: '模糊匹配阈值',
     warn_flac_repaired: '检测到 FLAC 尾部异常，已无损重建修复（{reason}）',
@@ -217,6 +256,8 @@ const TRANSLATIONS = {
     btn_cancel: '取消',
     btn_remove: '移除',
     btn_show_in_folder: '在文件夹中显示',
+    toast_location_failed: '无法打开输出位置，请检查文件夹是否存在且可访问。',
+    toast_location_fallback: '未能选中输出文件，已打开其所在文件夹。',
     btn_retry: '重试',
     summary_pending: '{n} 个待处理',
     summary_running: '已完成 {done}/{total}',
@@ -261,26 +302,41 @@ const TRANSLATIONS = {
     toast_cancelled: '已取消转换',
     toast_added: '已添加 {count} 个文件',
     toast_skipped_unsupported: '已跳过 {count} 个不支持的文件',
+    toast_formats_unavailable: '支持格式列表加载失败，请重新添加文件以重试。',
     toast_init_failed: '初始化失败: {message}',
     toast_settings_saved: '设置已保存',
     toast_truncated_warn: '{n} 个文件转换时出现警告：输出短于输入',
     warn_truncated: '输出 {out}s 短于输入 {inSec}s——输入文件可能不完整',
-    ytdlp_panel_title: '链接解析（yt-dlp，可选）',
+    ytdlp_settings_advanced_hint: '在线解析页是唯一的链接入口，默认使用内置引擎；此处仅提供可选的本地引擎覆盖。',
+    ytdlp_advanced_summary: '高级：更换本地引擎',
     ytdlp_path_placeholder: 'yt-dlp 路径（可选；用于 YouTube 链接）',
+    ytdlp_path_placeholder_tauri: 'yt-dlp 路径（可选；留空则使用系统 PATH）',
     ytdlp_cookies_placeholder: 'cookies.txt 路径（可选；登录所需视频用）',
     ytdlp_hint: '仅供 YouTube 链接解析使用（留空则走系统 PATH）。仅处理有权访问的内容，不绕过付费墙/订阅权限/地区限制/DRM；Cookie 仅存本机并直连平台，绝不上传。',
+    ytdlp_hint_tauri: '仅支持无需登录的公开单视频 YouTube / Bilibili 链接（不使用 Cookie）。留空则查找系统 PATH，不自动下载；缺失请从官方发布页获取：https://github.com/yt-dlp/yt-dlp/releases。检测仅确认本地程序可用，不等同于任意站点或视频可用。',
+    ytdlp_status_ok: '检测到 yt-dlp {version}（{source}）— 仅表示本地程序可用，不等同站点支持',
+    ytdlp_status_source_config: '指定路径',
+    ytdlp_status_source_path: 'PATH',
+    ytdlp_status_missing: '未检测到 yt-dlp，请指定本地路径或从官方发布页安装：https://github.com/yt-dlp/yt-dlp/releases',
+    ytdlp_status_error: 'yt-dlp 检测失败：{error}',
+    ytdlp_status_unsaved: 'yt-dlp 路径已修改尚未保存，请先点“保存”再解析链接',
+    toast_ytdlp_unsaved: '设置中的 yt-dlp 路径已修改但尚未保存，请先保存后再解析链接。',
     status_ready: '就绪',
     status_queued: '等待中',
     status_download: '下载中',
     status_decrypt: '解密中',
     status_encode: '转码中',
+    link_input_placeholder_tauri: 'https://www.bilibili.com/video/BV... · https://www.youtube.com/watch?v=...（完整 HTTPS 单视频链接）',
     link_resolve: '解析',
     link_add_selected: '加入队列',
     link_compliance: '仅供个人学习与有权访问的内容使用；不绕过 DRM 与付费限制。',
+    link_compliance_tauri: '仅支持完整 HTTPS 公开单视频链接（YouTube watch/shorts/youtu.be，B站 /video/BV... 可选 ?p=N；不支持裸 BV 号、b23.tv 短链、合集列表、直播或登录/Cookie）。仅供个人学习与有权访问的内容使用，不绕过 DRM 或付费限制。',
     link_platform_bilibili: '哔哩哔哩',
     link_platform_youtube: 'YouTube',
     toast_link_added: '已从链接加入 {count} 项',
     toast_link_no_selection: '请至少选择一个分P',
+    toast_link_no_selection_tauri: '请先勾选已解析的视频',
+    toast_link_input_changed: '链接已变更，请重新解析后再加入队列',
     status_done: '完成',
     status_error: '错误',
     status_cancelled: '已取消',
@@ -316,7 +372,7 @@ function t(key, replacements = {}) {
   return str;
 }
 
-const VIEW_TITLES = { convert: 'title_convert_audio', history: 'title_history', settings: 'title_settings', about: 'title_about' };
+const VIEW_TITLES = { convert: 'title_convert_audio', online: 'title_online', history: 'title_history', settings: 'title_settings', about: 'title_about' };
 
 function applyLanguage() {
   const lang = currentLang();
@@ -336,8 +392,86 @@ function applyLanguage() {
   if (state.view === 'history') loadHistory();
   renderAbout();
   renderFfmpegStatus();
+  applyLinkUiMode();
   remountAppearanceLabels();
   refreshPillLabels();
+}
+
+const isTauriRuntime = () => typeof window !== 'undefined' && !!window.__TAURI__;
+
+function applyLinkUiMode() {
+  const tauri = isTauriRuntime();
+  const checkRow = $('ytdlp-check-row');
+  if (checkRow) checkRow.hidden = true;
+  const pathInput = $('ytdlp-path-input');
+  if (pathInput) pathInput.placeholder = t('ytdlp_path_placeholder_tauri');
+  const ytdlpHint = $('ytdlp-hint');
+  if (ytdlpHint) ytdlpHint.textContent = t(tauri ? 'ytdlp_hint_tauri' : 'ytdlp_hint');
+  const compliance = $('link-compliance-hint');
+  if (compliance) compliance.textContent = t(tauri ? 'link_compliance_tauri' : 'link_compliance');
+  const linkInput = $('link-input');
+  if (linkInput && tauri) linkInput.placeholder = t('link_input_placeholder_tauri');
+  if (tauri) renderYtdlpStatus();
+}
+
+function isYtdlpPathDirty() {
+  const pathInput = $('ytdlp-path-input');
+  if (!pathInput) return false;
+  return pathInput.value.trim() !== (state.savedYtdlpPath || '');
+}
+
+function invalidateYtdlpStatus() {
+  state.ytdlpCheckSeq = (state.ytdlpCheckSeq || 0) + 1;
+  state.ytdlp = null;
+  renderYtdlpStatus();
+}
+
+function formatYtdlpStatus(info) {
+  if (!info) {
+    if (isTauriRuntime() && isYtdlpPathDirty()) {
+      return { text: t('ytdlp_status_unsaved'), title: '', warn: true, ok: false };
+    }
+    return { text: '', title: '', warn: false, ok: false };
+  }
+  if (info.ok) {
+    const srcKey = info.source === 'config' ? 'ytdlp_status_source_config' : 'ytdlp_status_source_path';
+    return {
+      text: t('ytdlp_status_ok', { version: info.version || 'ok', source: info.source ? t(srcKey) : 'PATH' }),
+      title: info.bin || '',
+      warn: false,
+      ok: true,
+    };
+  }
+  const detail = typeof info.error === 'string' && info.error.trim() ? info.error.trim() : '';
+  const showDetail = !!detail && (currentLang() === 'zh' || /^[\x20-\x7e]+$/.test(detail));
+  const text = showDetail ? t('ytdlp_status_error', { error: detail }) : t('ytdlp_status_missing');
+  return { text, title: showDetail ? detail : '', warn: true, ok: false };
+}
+
+function renderYtdlpStatus() {
+  const elStatus = $('ytdlp-status-text');
+  if (!elStatus) return;
+  const view = formatYtdlpStatus(state.ytdlp);
+  elStatus.textContent = view.text;
+  elStatus.title = view.title;
+  elStatus.classList.toggle('warn', view.warn);
+}
+
+async function checkYtdlpStatus(showToast = false) {
+  const pathInput = $('ytdlp-path-input');
+  const checkedPath = pathInput ? pathInput.value.trim() : '';
+  const seq = (state.ytdlpCheckSeq = (state.ytdlpCheckSeq || 0) + 1);
+  const info = await api.invoke('ytdlp:status', { ytdlpPath: checkedPath });
+  // Ignore stale probe results if the input changed or a newer check started while waiting.
+  const currentPath = pathInput ? pathInput.value.trim() : '';
+  if (seq !== state.ytdlpCheckSeq || currentPath !== checkedPath) return null;
+  state.ytdlp = info || { ok: false };
+  renderYtdlpStatus();
+  if (showToast) {
+    const view = formatYtdlpStatus(state.ytdlp);
+    toast(view.text, view.ok ? 'ok' : 'warn', view.ok ? 3500 : 6000);
+  }
+  return state.ytdlp;
 }
 
 function renderAbout() {
@@ -469,6 +603,7 @@ async function init() {
   if (cfg.qmcEkey) $('ekey-input').value = cfg.qmcEkey;
   if (cfg.qqCookie) $('qq-cookie-input').value = cfg.qqCookie;
   if (cfg.ytdlpPath) $('ytdlp-path-input').value = cfg.ytdlpPath;
+  state.savedYtdlpPath = typeof cfg.ytdlpPath === 'string' ? cfg.ytdlpPath.trim() : '';
   if (cfg.ytdlpCookiesPath) $('ytdlp-cookies-input').value = cfg.ytdlpCookiesPath;
   $('kgg-autoscan-checkbox').checked = !!cfg.kggAutoScan;
   $('ncm-lyrics-enabled').checked = cfg.ncmLyricsEnabled !== false;
@@ -495,7 +630,7 @@ async function init() {
   mountIslands();
 
   // Non-blocking: these can arrive after first paint.
-  api.invoke('decoders:list').then((d) => { state.decoders = d; renderAbout(); });
+  loadInputFormats();
   api.invoke('ffmpeg:check').then((r) => { state.ffmpeg = r; renderFfmpegStatus(); renderAbout(); });
 }
 
@@ -547,41 +682,8 @@ function bindEvents() {
     api.invoke('config:set', { patch: { autoClearDone: state.autoClearDone } });
   });
 
-  // ekey (QQ Music)
-  $('ytdlp-browse-btn').addEventListener('click', async () => {
-    const r = await api.invoke('file:pickFile', { title: 'Select yt-dlp executable' });
-    if (r?.path) $('ytdlp-path-input').value = r.path;
-  });
-  $('ytdlp-cookies-browse-btn').addEventListener('click', async () => {
-    const r = await api.invoke('file:pickFile', {
-      title: 'Select cookies.txt',
-      filters: [{ name: 'Cookies (*.txt)', extensions: ['txt'] }, { name: 'All files', extensions: ['*'] }],
-    });
-    if (r?.path) $('ytdlp-cookies-input').value = r.path;
-  });
-  $('ytdlp-update-btn').addEventListener('click', () => withBusy($('ytdlp-update-btn'), async () => {
-    const info = await api.invoke('ytdlp:checkUpdate');
-    if (!info.hasUpdate) {
-      toast(t('toast_ytdlp_latest', { version: info.latest }), 'ok');
-      return;
-    }
-    const res = await api.invoke('ytdlp:update');
-    $('ytdlp-path-input').value = res.path;
-    toast(t('toast_ytdlp_updated', { version: res.version }), 'ok', 5000);
-  }));
-  $('ytdlp-save-btn').addEventListener('click', async () => {
-    const btn = $('ytdlp-save-btn');
-    try {
-      await api.invoke('config:set', { patch: {
-        ytdlpPath: $('ytdlp-path-input').value.trim(),
-        ytdlpCookiesPath: $('ytdlp-cookies-input').value.trim(),
-      } });
-      toast(t('toast_settings_saved'), 'ok');
-      flashButton(btn, 'ok');
-    } catch {
-      flashButton(btn, 'bad');
-    }
-  });
+  // Link engine advanced override is intentionally kept minimal in Settings.
+  // Online is the only URL parsing entrypoint.
 
   // ekey (QQ Music)
   $('ekey-save-btn').addEventListener('click', async () => {
@@ -665,8 +767,69 @@ function bindEvents() {
       api.invoke('config:set', { patch: { outputDir: r.dir } });
     }
   });
-  $('open-output-btn').addEventListener('click', () => { if (state.outputDir) api.invoke('file:openPath', { path: state.outputDir }); });
+  $('open-output-btn').addEventListener('click', () => openOutputLocation(state.outputDir, true));
 
+  const online = (id) => $(id);
+  if (!window.__ocOnlineBound) {
+  window.__ocOnlineBound = true;
+  const onlineStatus = (text, kind = '') => {
+    const elStatus = online('online-queue-status');
+    if (elStatus) { elStatus.textContent = text; elStatus.className = `settings-hint ${kind}`; }
+  };
+  const renderOnlineEngine = () => {
+    const elStatus = online('online-engine-status');
+    if (!elStatus) return;
+    const view = formatYtdlpStatus(state.ytdlp);
+    elStatus.textContent = view.text || t('ytdlp_status_missing');
+    elStatus.className = `settings-hint ${view.warn ? 'warn' : ''}`;
+  };
+  const clearOnlineResolved = () => { onlineState.resolved = null; onlineState.resolvedInput = ''; online('online-link-result').hidden = true; };
+  const renderOnlinePages = (r) => {
+    online('online-link-platform').textContent = t(r.platform === 'bilibili' ? 'link_platform_bilibili' : 'link_platform_youtube');
+    online('online-link-title').textContent = r.title || r.url;
+    online('online-link-pages').replaceChildren(...r.pages.map((p, i) => {
+      const cb = el('input', { type: 'checkbox', id: `online-page-${p.page}` }); cb.checked = i === 0; cb.dataset.page = String(p.page);
+      return el('label', { class: 'link-page', for: cb.id }, cb, el('span', {}, `P${p.page} ${p.part || ''}`));
+    }));
+    online('online-link-result').hidden = false;
+  };
+  online('online-format-select').value = state.format;
+  online('online-quality-select').value = state.quality;
+  online('online-output-dir').textContent = state.outputDir || t('output_not_set');
+  online('online-link-compliance').textContent = t(isTauriRuntime() ? 'link_compliance_tauri' : 'link_compliance');
+  online('online-format-select').addEventListener('change', (e) => { onlineState.format = e.target.value; });
+  online('online-quality-select').addEventListener('change', (e) => { onlineState.quality = e.target.value; });
+  online('online-pick-output-btn').addEventListener('click', async () => {
+    const r = await api.invoke('file:pickOutputDir');
+    if (r?.dir) { onlineState.outputDir = r.dir; online('online-output-dir').textContent = r.dir; }
+  });
+  online('online-open-output-btn').addEventListener('click', () => openOutputLocation(onlineState.outputDir, true));
+  online('online-link-input').addEventListener('input', () => { if (onlineState.resolved && online('online-link-input').value.trim() !== onlineState.resolvedInput) clearOnlineResolved(); });
+  online('online-resolve-btn').addEventListener('click', () => withBusy(online('online-resolve-btn'), async () => {
+    const url = online('online-link-input').value.trim(); if (!url) return;
+    if (isTauriRuntime() && isYtdlpPathDirty()) { onlineStatus(t('toast_ytdlp_unsaved'), 'warn'); return; }
+    clearOnlineResolved();
+    const r = await api.invoke('links:resolve', { url });
+    if (online('online-link-input').value.trim() !== url) return;
+    const resolved = { ...r, url: r.url || url, pages: Array.isArray(r.pages) && r.pages.length ? r.pages : [{ page: 1, part: r.title || url }] };
+    onlineState.resolved = resolved; onlineState.resolvedInput = url; renderOnlinePages(resolved);
+  }));
+  online('online-add-btn').addEventListener('click', () => {
+    const r = onlineState.resolved; if (!r || online('online-link-input').value.trim() !== onlineState.resolvedInput) { onlineStatus(t('toast_link_input_changed'), 'warn'); return; }
+    const pages = [...online('online-link-pages').querySelectorAll('input:checked')].map((x) => Number(x.dataset.page));
+    if (!pages.length) { onlineStatus(t(isTauriRuntime() ? 'toast_link_no_selection_tauri' : 'toast_link_no_selection'), 'warn'); return; }
+    const items = pages.map((page) => ({ kind: 'link', platform: r.platform, url: r.url, bvid: r.bvid || null, page, title: r.title, displayPath: `${r.title}${(r.platform === 'bilibili' && page > 1) || r.pages.length > 1 ? ` - P${page}` : ''}` }));
+    const n = addLinkItems(items); onlineStatus(t('toast_link_added', { count: n }), 'ok');
+  });
+  online('online-start-btn').addEventListener('click', () => {
+    const pending = state.files.filter((f) => f.link && f.status === 'pending');
+    if (pending.length) convert(); else onlineStatus(t('summary_pending', { n: 0 }));
+  });
+  api.on('convert:progress', () => { renderOnlineEngine(); });
+
+  const oldOnlineSwitch = switchView;
+  switchView = (name, animate = true) => { oldOnlineSwitch(name, animate); if (name === 'online') renderOnlineEngine(); };
+  }
   // Input picker
   const pick = async () => { const r = await api.invoke('file:pickInput', { multi: true }); addFiles(r.files); };
   $('pick-input-btn').addEventListener('click', (e) => { e.stopPropagation(); pick(); });
@@ -676,15 +839,38 @@ function bindEvents() {
 
   // Link resolver (Bilibili / YouTube → audio) — resolve shows title + parts,
   // then the picked parts join the same conversion queue as local files.
+  const clearResolvedLink = () => {
+    state.linkResolved = null;
+    state.linkResolvedInput = '';
+    $('link-result').hidden = true;
+  };
+  $('link-input').addEventListener('input', () => {
+    if (state.linkResolved && $('link-input').value.trim() !== state.linkResolvedInput) {
+      clearResolvedLink();
+    }
+  });
   $('link-resolve-btn').addEventListener('click', () => withBusy($('link-resolve-btn'), async () => {
     const url = $('link-input').value.trim();
     if (!url) return;
+    if (isTauriRuntime() && isYtdlpPathDirty()) {
+      clearResolvedLink();
+      toast(t('toast_ytdlp_unsaved'), 'warn', 5000);
+      return;
+    }
+    clearResolvedLink();
     const r = await api.invoke('links:resolve', { url });
-    state.linkResolved = r;
+    // Discard stale resolve result if the user edited the link input while waiting.
+    if ($('link-input').value.trim() !== url) return;
+    const resolvedUrl = (typeof r?.url === 'string' && r.url.trim()) ? r.url.trim() : url;
+    const pages = Array.isArray(r?.pages) && r.pages.length
+      ? r.pages
+      : [{ page: 1, part: r?.title || resolvedUrl, durationSec: r?.durationSec || 0 }];
+    state.linkResolved = { ...r, url: resolvedUrl, pages };
+    state.linkResolvedInput = url;
     $('link-platform').textContent = t(r.platform === 'bilibili' ? 'link_platform_bilibili' : 'link_platform_youtube');
-    $('link-title').textContent = r.title;
+    $('link-title').textContent = r.title || resolvedUrl;
     const pagesEl = $('link-pages');
-    pagesEl.replaceChildren(...r.pages.map((p, i) => {
+    pagesEl.replaceChildren(...pages.map((p, i) => {
       const id = `link-page-${p.page}`;
       const cb = el('input', { type: 'checkbox', id });
       cb.checked = i === 0; // default: first part only
@@ -698,18 +884,24 @@ function bindEvents() {
   $('link-add-btn').addEventListener('click', () => {
     const r = state.linkResolved;
     if (!r) return;
+    if ($('link-input').value.trim() !== state.linkResolvedInput) {
+      clearResolvedLink();
+      toast(t('toast_link_input_changed'), 'warn');
+      return;
+    }
     const checked = [...$('link-pages').querySelectorAll('input:checked')].map((cb) => Number(cb.dataset.page));
-    if (checked.length === 0) { toast(t('toast_link_no_selection'), 'warn'); return; }
-    const url = $('link-input').value.trim();
-    const items = checked.map((page) => ({
-      kind: 'link', platform: r.platform, url, bvid: r.bvid, page,
-      displayPath: `${r.title}${r.pages.length > 1 ? ` - P${page}` : ''}`,
-    }));
+    if (checked.length === 0) { toast(t(isTauriRuntime() ? 'toast_link_no_selection_tauri' : 'toast_link_no_selection'), 'warn'); return; }
+    const items = checked.map((page) => {
+      const showPage = (r.platform === 'bilibili' && page > 1) || r.pages.length > 1;
+      return {
+        kind: 'link', platform: r.platform, url: r.url, bvid: r.bvid || null, page, title: r.title,
+        displayPath: `${r.title}${showPage ? ` - P${page}` : ''}`,
+      };
+    });
     const n = addLinkItems(items);
     if (n) {
       toast(t('toast_link_added', { count: n }), 'ok');
-      $('link-result').hidden = true;
-      state.linkResolved = null;
+      clearResolvedLink();
       $('link-input').value = '';
     }
   });
@@ -755,6 +947,7 @@ function bindEvents() {
   $('clear-queue-btn').addEventListener('click', () => {
     if (state.converting) return;
     const items = [...$('queue-list').children];
+    if (pendingPaths) pendingPaths.length = 0;
     state.files = [];
     items.forEach((n) => removeWithAnimation(n));
     renderQueue();
@@ -788,7 +981,7 @@ function bindEvents() {
     if (mod && e.key === 'o') { e.preventDefault(); pick(); }
     if (mod && e.key === 'Enter' && state.view === 'convert' && !state.converting) { e.preventDefault(); convert(); }
     if (e.key === 'Escape' && state.converting) cancelAll();
-    if (mod && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); switchView(['convert', 'history', 'settings', 'about'][+e.key - 1]); }
+    if (mod && ['1', '2', '3', '4', '5'].includes(e.key)) { e.preventDefault(); switchView(['convert', 'history', 'settings', 'about', 'online'][+e.key - 1]); }
   });
 
   const initialView = (location.hash || '').replace('#', '') || 'convert';
@@ -859,13 +1052,44 @@ function switchView(name, animate = true) {
 // ---------- queue ----------
 let fileSeq = 0;
 
+// Keep early drops out of the visible queue until their extensions can be checked.
+let pendingPaths = null;
+async function loadInputFormats(paths = []) {
+  if (pendingPaths) {
+    for (const path of paths) pendingPaths.push(path);
+    return;
+  }
+  pendingPaths = [...paths];
+  let timer;
+  try {
+    const formats = await Promise.race([
+      api.invoke('decoders:list'),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 5000); }),
+    ]);
+    if (Array.isArray(formats?.supported) && Array.isArray(formats.plain ?? [])) {
+      const all = [...formats.supported, ...(formats.plain ?? [])];
+      if (all.length && all.every(ext => typeof ext === 'string' && /^\..+/.test(ext))) state.decoders = formats;
+    }
+  } catch { /* An unavailable list and an invalid response use the same retry path. */ }
+  finally { clearTimeout(timer); }
+  const waiting = pendingPaths;
+  pendingPaths = null;
+  if (!state.decoders) {
+    toast(t('toast_formats_unavailable'), 'warn');
+    return;
+  }
+  if (waiting.length) addFiles(waiting);
+  renderAbout();
+}
+
 function isSupportedPath(p) {
-  if (!state.decoders) return true; // not loaded yet — let main decide
   const lower = p.toLowerCase();
   return [...state.decoders.supported, ...(state.decoders.plain || [])].some((ext) => lower.endsWith(ext));
 }
 
 function addFiles(paths) {
+  if (!paths.length) return;
+  if (!state.decoders) return loadInputFormats(paths);
   let added = 0, skipped = 0;
   for (const p of paths) {
     if (!p) continue;
@@ -882,8 +1106,16 @@ function addFiles(paths) {
 function addLinkItems(items) {
   let added = 0;
   for (const it of items) {
-    if (state.files.find((f) => f.path === it.displayPath)) continue;
-    state.files.push({ id: ++fileSeq, path: it.displayPath, name: it.displayPath, status: 'pending', progress: 0, outputPath: null, error: null, link: it });
+    const linkKey = `${it.url || ''}#${it.page ?? 1}`;
+    if (state.files.find((f) => f.link && `${f.link.url || ''}#${f.link.page ?? 1}` === linkKey)) continue;
+    let displayPath = it.displayPath;
+    if (state.files.find((f) => f.path === displayPath)) {
+      let suffix = 2;
+      while (state.files.find((f) => f.path === `${it.displayPath} (${suffix})`)) suffix++;
+      displayPath = `${it.displayPath} (${suffix})`;
+    }
+    const entry = { ...it, displayPath };
+    state.files.push({ id: ++fileSeq, path: displayPath, name: displayPath, status: 'pending', progress: 0, outputPath: null, error: null, link: entry });
     added++;
   }
   if (added) renderQueue();
@@ -905,10 +1137,23 @@ function clearFinished() {
   renderQueue();
 }
 
+// Only the directory control uses the current setting. Completed items retain their actual output path.
+async function openOutputLocation(path, directory = false) {
+  let result;
+  if (typeof path === 'string' && path.trim()) {
+    try {
+      result = await api.invoke(directory ? 'file:openPath' : 'file:showInFolder', { path });
+    } catch { /* A rejected bridge request is also a failure to open the location. */ }
+  }
+  if (!result?.ok) toast(t('toast_location_failed'), 'error');
+  else if (result.fallback) toast(t('toast_location_fallback'), 'warn');
+}
+
 function updateOutputDisplay() {
   $('output-dir').textContent = state.outputDir || t('output_not_set');
   $('output-dir').title = state.outputDir || '';
   $('open-output-btn').hidden = !state.outputDir;
+  $('open-output-btn').title = `${t('btn_open_folder')}\n${state.outputDir}`;
 }
 
 const STATUS_KEYS = { pending: 'status_ready', queued: 'status_queued', download: 'status_download', decrypt: 'status_decrypt', encode: 'status_encode', done: 'status_done', error: 'status_error', cancelled: 'status_cancelled' };
@@ -980,7 +1225,7 @@ function buildQueueItem(f) {
     ),
     el('div', { class: 'status' }),
     el('div', { class: 'actions' },
-      el('button', { class: 'btn btn-icon act-show', title: t('btn_show_in_folder'), onclick: () => api.invoke('file:showInFolder', { path: f.outputPath }) }, icon('i-folder')),
+      el('button', { class: 'btn btn-icon act-show', onclick: () => openOutputLocation(f.outputPath) }, icon('i-folder')),
       el('button', { class: 'btn btn-icon act-remove', title: t('btn_remove'), onclick: () => removeFile(f) }, icon('i-x')),
     ),
   );
@@ -1016,7 +1261,7 @@ function renderQueueItem(f, node) {
   statusEl.textContent = statusText;
   node.querySelector('.act-show').hidden = f.status !== 'done' || !f.outputPath;
   node.querySelector('.act-remove').hidden = ACTIVE.has(f.status);
-  node.querySelector('.act-show').title = t('btn_show_in_folder');
+  node.querySelector('.act-show').title = `${t('btn_show_in_folder')}\n${f.outputPath || ''}`;
   node.querySelector('.act-remove').title = t('btn_remove');
 }
 
@@ -1101,7 +1346,7 @@ async function convert() {
   try {
     const r = await api.invoke('convert:start', {
       files: targets.map((f) => (f.link
-        ? { kind: 'link', platform: f.link.platform, url: f.link.url, bvid: f.link.bvid, page: f.link.page, displayPath: f.path }
+        ? { kind: 'link', platform: f.link.platform, url: f.link.url, bvid: f.link.bvid, page: f.link.page, title: f.link.title, displayPath: f.path }
         : f.path)),
       format: state.format,
       quality: state.quality,
@@ -1163,7 +1408,7 @@ async function loadHistory() {
           el('div', { class: 'time' }, formatRelativeTime(r.ts)),
         ),
         el('div', { class: 'actions' },
-          ok && r.outputPath ? el('button', { class: 'btn btn-icon', title: t('btn_show_in_folder'), onclick: () => api.invoke('file:showInFolder', { path: r.outputPath }) }, icon('i-folder')) : null,
+          ok && r.outputPath ? el('button', { class: 'btn btn-icon', title: `${t('btn_show_in_folder')}\n${r.outputPath}`, onclick: () => openOutputLocation(r.outputPath) }, icon('i-folder')) : null,
         ),
       );
       if (motionOK() && i < 12) li.classList.add('entering');

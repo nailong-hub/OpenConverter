@@ -3,7 +3,11 @@
     "targets": ["nsis"],
     "resources": {
       "../scripts/win-deps/ffmpeg.exe": "ffmpeg.exe",
-      "../scripts/win-deps/ffprobe.exe": "ffprobe.exe"
+      "../scripts/win-deps/ffprobe.exe": "ffprobe.exe",
+      "../scripts/win-deps/yt-dlp.exe": "yt-dlp.exe",
+      "../scripts/win-deps/yt-dlp.exe.sha256": "yt-dlp.exe.sha256",
+      "../scripts/win-deps/yt-dlp.version.json": "yt-dlp.version.json",
+      "../scripts/win-deps/yt-dlp.NOTICE.txt": "yt-dlp.NOTICE.txt"
     },
     "windows": {
       "nsis": {

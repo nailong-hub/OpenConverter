@@ -14,6 +14,8 @@ pub mod lyrics;
 pub mod ncm;
 #[cfg(feature = "desktop")]
 pub mod pipeline;
+#[cfg(feature = "desktop")]
+pub mod plain_batch;
 pub mod qmc;
 pub mod qq_auth;
 

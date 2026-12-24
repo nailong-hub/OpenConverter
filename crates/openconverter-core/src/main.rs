@@ -2,10 +2,15 @@
 //! Never prints cookies, keys, UINs, GUIDs, or ekeys.
 
 use openconverter_core::{convert_one, kgg_keys, qq_auth, ConvertConfig, SessionContext};
+use openconverter_core::plain_batch::{default_jobs, run_plain_batch, MAX_JOBS};
 use serde_json::json;
 use std::path::PathBuf;
 
 fn print_usage() {
+    eprintln!(
+        "convert: [--jobs N | --jobs=N] local plain audio workers (1..={MAX_JOBS}; default: available parallelism capped at {MAX_JOBS}, {} here)",
+        default_jobs()
+    );
     eprintln!(
         "Usage:\n  \
          openconverter-core probe-env\n  \
@@ -42,9 +47,24 @@ fn main() {
             let mut cfg = ConvertConfig::default();
             let mut out_dir: Option<PathBuf> = None;
             let mut inputs: Vec<PathBuf> = Vec::new();
+            let mut jobs = None;
             let mut i = 1usize;
             while i < args.len() {
                 match args[i].as_str() {
+                    arg if arg == "--jobs" || arg.starts_with("--jobs=") => {
+                        let value = if arg == "--jobs" {
+                            i += 1;
+                            args.get(i).map(String::as_str)
+                        } else {
+                            arg.strip_prefix("--jobs=")
+                        };
+                        let count = value.and_then(|v| v.parse::<usize>().ok());
+                        if jobs.is_some() || !count.is_some_and(|n| (1..=MAX_JOBS).contains(&n)) {
+                            eprintln!("Specify --jobs only once, with an integer from 1 to {MAX_JOBS}");
+                            std::process::exit(2);
+                        }
+                        jobs = count;
+                    }
                     "--out" => {
                         i += 1;
                         out_dir = args.get(i).map(PathBuf::from);
@@ -101,9 +121,24 @@ fn main() {
             }
 
             let mut ctx = SessionContext::default();
+            let mut completed = run_plain_batch(
+                &inputs,
+                &out_dir,
+                &cfg.format,
+                jobs.unwrap_or_else(default_jobs),
+                |_, input, check| {
+                    check?;
+                    convert_one(input, &out_dir, &cfg, &mut Default::default())
+                },
+            )
+            .map(Vec::into_iter);
             let mut failed = 0usize;
             for input in &inputs {
-                match convert_one(input, &out_dir, &cfg, &mut ctx) {
+                let result = match &mut completed {
+                    Some(results) => results.next().expect("one result per plain input"),
+                    None => convert_one(input, &out_dir, &cfg, &mut ctx),
+                };
+                match result {
                     Ok(res) => {
                         println!("{}", json!({ "ok": true, "result": res }));
                     }

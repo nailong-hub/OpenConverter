@@ -8,6 +8,22 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+// Redirecting stdout/stderr does not stop console applications from opening
+// a window when the parent is a Windows GUI process.
+fn media_command(bin: &Path) -> Command {
+    let cmd = Command::new(bin);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        let mut cmd = cmd;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd
+    }
+    #[cfg(not(windows))]
+    cmd
+}
+
 pub fn is_cover_capable(format: &str) -> bool {
     matches!(format, "mp3" | "flac" | "m4a" | "aac")
 }
@@ -40,7 +56,7 @@ pub fn write_ffmetadata(path: &Path, meta: &BTreeMap<String, String>) -> Result<
 }
 
 pub fn probe_duration(ffprobe_bin: &Path, file_path: &Path) -> f64 {
-    let out = Command::new(ffprobe_bin)
+    let out = media_command(ffprobe_bin)
         .args([
             "-v",
             "error",
@@ -61,7 +77,7 @@ pub fn probe_duration(ffprobe_bin: &Path, file_path: &Path) -> f64 {
 }
 
 pub fn probe_tags(ffprobe_bin: &Path, file_path: &Path) -> BTreeMap<String, String> {
-    let out = Command::new(ffprobe_bin)
+    let out = media_command(ffprobe_bin)
         .args(["-v", "error", "-show_entries", "format_tags", "-of", "json"])
         .arg(file_path)
         .output();
@@ -116,7 +132,7 @@ pub fn run(opts: &RunOptions<'_>) -> Result<()> {
     let has_ext_cover = want_cover && opts.cover_path.map(|p| p.exists()).unwrap_or(false);
     let has_meta_file = opts.metadata_file.is_some();
 
-    let mut cmd = Command::new(opts.ffmpeg_bin);
+    let mut cmd = media_command(opts.ffmpeg_bin);
     cmd.args(["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i"])
         .arg(opts.input_path);
     if has_ext_cover {
@@ -186,7 +202,7 @@ pub fn run(opts: &RunOptions<'_>) -> Result<()> {
 }
 
 pub fn check_ffmpeg(ffmpeg_bin: &Path) -> (bool, Option<String>, Option<String>) {
-    let out = match Command::new(ffmpeg_bin).arg("-version").output() {
+    let out = match media_command(ffmpeg_bin).arg("-version").output() {
         Ok(o) => o,
         Err(e) => {
             let msg = if e.kind() == std::io::ErrorKind::NotFound {
@@ -211,7 +227,7 @@ pub fn check_ffmpeg(ffmpeg_bin: &Path) -> (bool, Option<String>, Option<String>)
 }
 
 pub fn verify_flac_full_decode(ffmpeg_bin: &Path, file_path: &Path) -> Result<()> {
-    let out = Command::new(ffmpeg_bin)
+    let out = media_command(ffmpeg_bin)
         .args(["-v", "error", "-i"])
         .arg(file_path)
         .args(["-f", "null", "-"])
@@ -227,6 +243,51 @@ pub fn verify_flac_full_decode(ffmpeg_bin: &Path, file_path: &Path) -> Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn media_child_has_no_console_and_preserves_pipes() {
+        const CHILD: &str = "OPENCONVERTER_TEST_MEDIA_CHILD";
+        if let Some(parent_pid) = std::env::var_os(CHILD) {
+            #[link(name = "kernel32")]
+            extern "system" {
+                fn GetConsoleWindow() -> *mut std::ffi::c_void;
+                fn GetConsoleProcessList(lpdw_process_list: *mut u32, dw_process_count: u32) -> u32;
+            }
+            let self_pid = std::process::id();
+            let parent_pid: u32 = parent_pid.to_string_lossy().parse().unwrap();
+            let mut pids = [0u32; 4];
+            // SAFETY: Both Win32 functions query only this test process; `pids` is valid for its length.
+            let (hwnd, count) = unsafe {
+                (
+                    GetConsoleWindow(),
+                    GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32),
+                )
+            };
+            assert!(hwnd.is_null(), "child unexpectedly has a console window");
+            assert_ne!(self_pid, parent_pid);
+            assert!(
+                count == 0 || (count == 1 && pids[0] == self_pid),
+                "child should not share parent console (count={count}, pids={pids:?}, self={self_pid}, parent={parent_pid})"
+            );
+            println!("media stdout captured");
+            eprintln!("media stderr captured");
+            std::process::exit(17);
+        }
+        let output = media_command(&std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "ffmpeg::tests::media_child_has_no_console_and_preserves_pipes",
+                "--nocapture",
+            ])
+            .env(CHILD, std::process::id().to_string())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(17), "{stderr}");
+        assert!(String::from_utf8_lossy(&output.stdout).contains("media stdout captured"));
+        assert!(stderr.contains("media stderr captured"));
+    }
 
     #[test]
     fn escapes_ffmeta_and_parses_tags() {

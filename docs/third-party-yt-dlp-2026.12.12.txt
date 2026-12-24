@@ -1,0 +1,9 @@
+Third-party component: yt-dlp Windows standalone
+Version: 2026.12.12
+Asset: yt-dlp.exe
+SHA-256: 4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6
+Official release: https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+Official asset: https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe
+License: The Unlicense (independent third-party component; not covered or relicensed by OpenConverter's MITNC-1.0)
+
+The bundled executable is fixed at this version and hash. OpenConverter does not auto-download or auto-update it, does not read browser cookies, and does not enable external JavaScript runtimes, plugins, challenge solvers, or remote components.

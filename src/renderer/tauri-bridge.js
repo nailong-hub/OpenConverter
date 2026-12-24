@@ -11,7 +11,11 @@
 
   window.api = {
     invoke(method, data) {
-      return tauriInvoke('oc_invoke', { method, data: data === undefined ? null : data });
+      return Promise.resolve()
+        .then(() => tauriInvoke('oc_invoke', { method, data: data === undefined ? null : data }))
+        .catch((err) => {
+          throw err instanceof Error ? err : new Error(String(err));
+        });
     },
     on(channel, handler) {
       if (typeof handler !== 'function') return () => {};

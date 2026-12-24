@@ -56,6 +56,7 @@
       <nav class="nav" id="nav">
         <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
         <button class="nav-item active" data-view="convert"><svg class="ico"><use href="#i-convert"/></svg><span data-i18n="nav_convert">Convert</span><span class="nav-badge" id="nav-badge-convert" hidden></span></button>
+        <button class="nav-item" data-view="online"><svg class="ico"><use href="#i-link"/></svg><span data-i18n="nav_online">Online</span></button>
         <button class="nav-item" data-view="history"><svg class="ico"><use href="#i-history"/></svg><span data-i18n="nav_history">History</span></button>
         <button class="nav-item" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="nav_settings">Settings</span></button>
         <button class="nav-item" data-view="about"><svg class="ico"><use href="#i-info"/></svg><span data-i18n="nav_about">About</span></button>
@@ -156,6 +157,8 @@
           </div>
         </div>
 
+        <div id="view-online" class="view"><div class="list-container online-container"><div class="list-group"><div class="list-item stack"><div id="online-engine-status" class="online-engine-status"></div><div class="link-input-row"><input id="online-link-input" class="text-input" type="url"/><button id="online-resolve-btn" class="btn btn-secondary" type="button">Resolve</button></div><div id="online-link-result" class="link-result" hidden><span id="online-link-platform"></span><span id="online-link-title"></span><div id="online-link-pages"></div></div><div id="online-link-compliance" class="settings-hint"></div></div></div><h3>Output</h3><div class="list-group"><div class="list-item stack"><select id="online-format-select" class="text-input"><option value="mp3">MP3</option><option value="flac">FLAC</option></select><select id="online-quality-select" class="text-input"><option value="320k">320 kbps</option></select><div><button id="online-open-output-btn" class="icon-btn"></button><span id="online-output-dir"></span><button id="online-pick-output-btn" class="btn btn-text">Choose folder</button></div><span id="online-queue-status" class="settings-hint"></span><button id="online-add-btn" class="btn btn-text">Add to queue</button><button id="online-start-btn" class="btn btn-primary">Start conversion</button></div></div></div></div>
+
         <div id="view-history" class="view">
           <div class="list-container">
             <div class="list-header end">
@@ -197,28 +200,19 @@
               </div>
             </div>
 
-            <h3 class="list-group-title" data-i18n="ytdlp_panel_title">Link parsing (yt-dlp, optional)</h3>
+            <h3 class="list-group-title" data-i18n="ytdlp_panel_title">Link engine</h3>
             <div class="list-group">
               <div class="list-item stack">
-                <div class="row">
-                  <input type="text" id="ytdlp-path-input" class="text-input"
-                         placeholder="yt-dlp path (optional; used for YouTube links)"
-                         data-i18n="ytdlp_path_placeholder"
-                         autocomplete="off" spellcheck="false" />
-                  <button id="ytdlp-browse-btn" class="btn btn-secondary" data-i18n="btn_browse">Browse</button>
-                  <button id="ytdlp-save-btn" class="btn btn-secondary" data-i18n="btn_save">Save</button>
-                </div>
-                <div class="row">
-                  <input type="text" id="ytdlp-cookies-input" class="text-input"
-                         placeholder="cookies.txt path (optional; for login-required videos)"
-                         data-i18n="ytdlp_cookies_placeholder"
-                         autocomplete="off" spellcheck="false" />
-                  <button id="ytdlp-cookies-browse-btn" class="btn btn-secondary" data-i18n="btn_browse">Browse</button>
-                  <button id="ytdlp-update-btn" class="btn btn-secondary" data-i18n="btn_update_ytdlp">Update yt-dlp</button>
-                </div>
-                <p class="settings-hint" data-i18n="ytdlp_hint">
-                  Only used for YouTube links. Leave empty to use yt-dlp from PATH. The cookies file stays on this machine — never uploaded.
-                </p>
+                <p class="settings-hint" data-i18n="ytdlp_settings_advanced_hint">The Online page is the only place to resolve links. The bundled engine is used by default; an optional local executable override is available here.</p>
+                <details id="ytdlp-advanced-details">
+                  <summary data-i18n="ytdlp_advanced_summary">Advanced: local engine override</summary>
+                  <div class="row">
+                    <input type="text" id="ytdlp-path-input" class="text-input" placeholder="yt-dlp path override (optional)" autocomplete="off" spellcheck="false" />
+                    <button id="ytdlp-browse-btn" class="btn btn-secondary" data-i18n="btn_browse">Browse</button>
+                    <button id="ytdlp-save-btn" class="btn btn-secondary" data-i18n="btn_save">Save</button>
+                  </div>
+                  <div class="row" id="ytdlp-check-row" hidden><span id="ytdlp-status-text" class="settings-hint"></span></div>
+                </details>
               </div>
             </div>
 

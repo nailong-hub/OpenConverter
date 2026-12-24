@@ -291,38 +291,65 @@ pub fn convert_one_with_progress(
         if let Some(cb) = on_progress {
             cb("encode", Some(10.0));
         }
-        let reencoded = if ext == ".m4s" && cfg.format == "m4a" {
-            ffmpeg::run(&ffmpeg::RunOptions {
-                ffmpeg_bin: &cfg.ffmpeg_bin,
-                input_path,
-                output_path: &final_audio,
-                format: &cfg.format,
-                quality: &cfg.quality,
-                copy_audio: true,
-                cover_path: None,
-                metadata: &BTreeMap::new(),
-                metadata_file: None,
-            })?;
-            false
-        } else if ext.trim_start_matches('.') == cfg.format {
-            if input_path != final_audio {
-                fs::copy(input_path, &final_audio).map_err(|e| e.to_string())?;
+        let same_format = ext.trim_start_matches('.') == cfg.format;
+        if !same_format && !matches!(
+            cfg.format.as_str(), "mp3" | "flac" | "wav" | "m4a" | "aac" | "ogg" | "opus"
+        ) {
+            return Err(format!("Unsupported output format: {}", cfg.format));
+        }
+        let remux = ext == ".m4s" && cfg.format == "m4a";
+        let reencoded = !same_format && !remux;
+        let same_file = same_format && (input_path == final_audio || matches!(
+            (input_path.canonicalize(), final_audio.canonicalize()),
+            (Ok(src), Ok(dst)) if src == dst
+        ));
+        if same_file {
+            if !input_path.is_file() {
+                return Err(format!("Input is not a file: {}", input_path.display()));
             }
-            false
         } else {
-            ffmpeg::run(&ffmpeg::RunOptions {
-                ffmpeg_bin: &cfg.ffmpeg_bin,
-                input_path,
-                output_path: &final_audio,
-                format: &cfg.format,
-                quality: &cfg.quality,
-                copy_audio: false,
-                cover_path: None,
-                metadata: &BTreeMap::new(),
-                metadata_file: None,
+            if final_audio.try_exists().map_err(|e| e.to_string())? {
+                return Err(format!("Output already exists: {}", final_audio.display()));
+            }
+            // Only write inside an exclusively created directory on the destination volume.
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let stage = output_dir.join(format!(".oc-plain-{}-{id}", std::process::id()));
+            fs::create_dir(&stage).map_err(|e| format!("Cannot stage output: {e}"))?;
+            let _guard = StagingGuard(stage.clone());
+            let staged = stage.join(format!("audio.{}", cfg.format));
+            if same_format {
+                let mut src = fs::File::open(input_path).map_err(|e| e.to_string())?;
+                let mut dst = fs::File::create_new(&staged).map_err(|e| e.to_string())?;
+                std::io::copy(&mut src, &mut dst).map_err(|e| e.to_string())?;
+                dst.sync_all().map_err(|e| e.to_string())?;
+            } else {
+                ffmpeg::run(&ffmpeg::RunOptions {
+                    ffmpeg_bin: &cfg.ffmpeg_bin,
+                    input_path,
+                    output_path: &staged,
+                    format: &cfg.format,
+                    quality: &cfg.quality,
+                    copy_audio: remux,
+                    cover_path: None,
+                    metadata: &BTreeMap::new(),
+                    metadata_file: None,
+                })?;
+            }
+            // Unlike rename, a hard link never replaces a concurrently created destination.
+            // Fail closed on filesystems without hard links.
+            fs::hard_link(&staged, &final_audio).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    format!("Output already exists: {}", final_audio.display())
+                } else {
+                    format!(
+                        "Cannot publish {}: {e}. Choose a writable volume supporting hard links.",
+                        final_audio.display()
+                    )
+                }
             })?;
-            true
-        };
+        }
         if let Some(cb) = on_progress {
             cb("done", Some(100.0));
         }

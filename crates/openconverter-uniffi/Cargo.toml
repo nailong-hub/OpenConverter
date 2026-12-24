@@ -1,6 +1,6 @@
 [package]
 name = "openconverter-uniffi"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 license-file = "../../LICENSE"
 description = "UniFFI bindings over openconverter-core offline decoders (NCM, QMC/musicex, KGG v5) for Android"

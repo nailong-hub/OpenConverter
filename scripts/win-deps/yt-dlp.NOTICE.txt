@@ -1,0 +1,7 @@
+Component: yt-dlp Windows standalone
+Version: 2026.12.12
+Asset: yt-dlp.exe
+SHA-256: 4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6
+Official release: https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+License: The Unlicense (independent third-party component)
+This binary is fixed and does not auto-update. It is not covered or relicensed by OpenConverter's MITNC-1.0.
