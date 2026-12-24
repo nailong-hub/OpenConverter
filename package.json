@@ -18,7 +18,13 @@
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "test:ncm": "node tests/ncm.test.js",
     "check:commercial": "bash tests/check-no-commercial.sh",
-    "package:dir": "npm run build:renderer && electron-builder --linux --dir"
+    "package:dir": "npm run build:renderer && electron-builder --linux --dir",
+    "remote:sync": "node scripts/remote-build.js sync",
+    "remote:test": "node scripts/remote-build.js test-all",
+    "remote:test:rust": "node scripts/remote-build.js test-core",
+    "remote:build:win-core": "node scripts/remote-build.js build-win-core --pull",
+    "remote:build:win": "node scripts/remote-build.js build-win-tauri --pull",
+    "remote:build:linux": "node scripts/remote-build.js build-linux --pull"
   },
   "license": "SEE LICENSE IN LICENSE",
   "author": {
