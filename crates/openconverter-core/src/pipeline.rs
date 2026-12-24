@@ -604,6 +604,11 @@ mod tests {
             (".kgg.flac".to_string(), "song".to_string())
         );
         assert_eq!(
+            detect_input_ext_and_stem(Path::new("/tmp/Track.KGG.FLAC")),
+            (".kgg.flac".to_string(), "Track".to_string())
+        );
+        #[cfg(windows)]
+        assert_eq!(
             detect_input_ext_and_stem(Path::new("C:\\music\\Track.KGG.FLAC")),
             (".kgg.flac".to_string(), "Track".to_string())
         );
