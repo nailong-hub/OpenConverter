@@ -57,3 +57,18 @@ fun interface LyricLookupPort {
 fun interface LyricResolverPort {
     suspend fun resolveLrc(musicId: String): String?
 }
+
+data class OnlineDownloadedAudio(
+    val cachePath: String,
+    val formatExt: String,
+    val tags: Map<String, String> = emptyMap(),
+    val coverBytes: ByteArray? = null,
+)
+
+fun interface OnlineAudioDownloaderPort {
+    suspend fun downloadToCache(
+        url: String,
+        allocateCachePath: (suffix: String) -> String,
+        onProgress: (percent: Int) -> Unit,
+    ): OnlineDownloadedAudio
+}

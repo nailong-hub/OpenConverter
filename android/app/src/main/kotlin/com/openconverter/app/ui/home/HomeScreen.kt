@@ -140,8 +140,17 @@ fun HomeScreen(viewModel: HomeViewModel) {
             items(files, key = { it.uri }) { file ->
                 val remove = { viewModel.removeFile(file.uri) }
                 val card: @Composable () -> Unit = {
-                    FileCard(file.displayName, file.sizeBytes, file.state, file.percent, file.error,
-                        artworkUri = file.outputUri ?: file.uri, onRemove = if (state.running) null else ({ remove(); Unit }))
+                    FileCard(
+                        name = file.displayName,
+                        sizeBytes = file.sizeBytes,
+                        state = file.state,
+                        percent = file.percent,
+                        error = file.error,
+                        artworkUri = file.outputUri ?: file.coverUrl.orEmpty().ifBlank { if (file.isOnline) "" else file.uri },
+                        onRemove = if (state.running) null else ({ remove(); Unit }),
+                        isOnline = file.isOnline,
+                        durationSec = file.durationSec,
+                    )
                 }
                 if (state.running) card() else SwipeRow(onRemove = remove, content = card)
             }

@@ -33,6 +33,7 @@ class ConversionEngine(
     private val syncMissingKggKeys: (suspend (keyId: String) -> Boolean)? = null,
     private val multiSourceLyrics: (suspend (title: String?, artist: String?, displayName: String, durationSec: Double?) -> String?)? = null,
     private val coverResolver: (suspend (musicId: String?, title: String?, artist: String?, displayName: String, durationSec: Double?) -> ByteArray?)? = null,
+    private val onlineDownloader: OnlineAudioDownloaderPort? = null,
 ) {
     suspend fun convertAll(
         req: ConversionRequest,
@@ -79,8 +80,9 @@ class ConversionEngine(
             sink.onFileStart(i, total, displayName)
             coroutineContext.ensureActive()
 
-            val ext = "." + displayName.substringAfterLast('.', "").lowercase()
-            val decoderMatch = registry.findForName(displayName)
+            val isOnline = uri.startsWith("https://", ignoreCase = true) || uri.startsWith("http://", ignoreCase = true)
+            val ext = if (isOnline) "" else "." + displayName.substringAfterLast('.', "").lowercase()
+            val decoderMatch = if (isOnline) null else registry.findForName(displayName)
             val streamingDecoder = decoderMatch?.decoder as? StreamingDecoder
             var audio: ByteArray? = null
             var streamedToCache = false
@@ -90,7 +92,21 @@ class ConversionEngine(
             var cover: ByteArray? = null
             var musicId: String? = null
 
-            if (streamingDecoder != null) {
+            if (isOnline) {
+                val downloader = onlineDownloader
+                    ?: throw IllegalStateException("在线音频下载器未初始化")
+                val downloaded = downloader.downloadToCache(
+                    url = uri,
+                    allocateCachePath = { suffix -> fs.cachePath("in_${i}_online.$suffix") },
+                    onProgress = { dlPct -> sink.onFileProgress(i, (dlPct * 50 / 100).coerceIn(0, 50)) },
+                )
+                inPath = downloaded.cachePath
+                srcFormatExt = downloaded.formatExt
+                tags = downloaded.tags
+                cover = downloaded.coverBytes
+                streamedToCache = true
+                isPlain = true
+            } else if (streamingDecoder != null) {
                 inPath = fs.cachePath("in_${i}_dec")
                 var streamResult: StreamDecryptResult? = null
                 try {
@@ -181,19 +197,21 @@ class ConversionEngine(
                 return sec
             }
 
-            val lrc = resolveLrcOrNull(musicId)
-                ?: if (multiSourceLyrics != null) {
-                    try {
-                        multiSourceLyrics.invoke(tags["title"], tags["artist"], displayName, probeDurationSec())
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (_: Throwable) {
-                        null
+            val lrc = if (isOnline) null else (
+                resolveLrcOrNull(musicId)
+                    ?: if (multiSourceLyrics != null) {
+                        try {
+                            multiSourceLyrics.invoke(tags["title"], tags["artist"], displayName, probeDurationSec())
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    } else {
+                        kugouFallbackOrNull(displayName, inPath, audio)
                     }
-                } else {
-                    kugouFallbackOrNull(displayName, inPath, audio)
-                }
-            if (cover == null && coverResolver != null && req.targetFormat.lowercase() in COVER_CAPABLE_FORMATS) {
+            )
+            if (!isOnline && cover == null && coverResolver != null && req.targetFormat.lowercase() in COVER_CAPABLE_FORMATS) {
                 cover = try {
                     coverResolver.invoke(musicId, tags["title"], tags["artist"], displayName, probeDurationSec())
                 } catch (ce: CancellationException) {
@@ -205,16 +223,20 @@ class ConversionEngine(
             val canEmbedLyrics = !lrc.isNullOrBlank() && req.targetFormat.lowercase() in EMBED_LYRICS_FORMATS
             // Direct write if format already matches, no bitrate change, and no tags/cover/lyrics sidecar.
             val hasSidecar = tags.isNotEmpty() || cover != null || canEmbedLyrics
+            val resolvedOutName = if (isOnline) {
+                "$displayName.${req.targetFormat}"
+            } else {
+                outName(displayName, req.targetFormat, decoderMatch?.encryptedExtension)
+            }
             if (srcFormatExt == req.targetFormat && req.bitrate == null && !hasSidecar) {
-                val outName = outName(displayName, req.targetFormat, decoderMatch?.encryptedExtension)
                 val flacWarning = checkFlacWarning(srcFormatExt, if (streamedToCache) inPath else null, audio)
                 val outDocUri = if (streamedToCache) {
                     fs.writeOutputFromCache(
-                        req.outputFolderUri, outName, mimeFor(req.targetFormat), requireNotNull(inPath),
+                        req.outputFolderUri, resolvedOutName, mimeFor(req.targetFormat), requireNotNull(inPath),
                     )
                 } else {
                     fs.writeOutput(
-                        req.outputFolderUri, outName, mimeFor(req.targetFormat), requireNotNull(audio),
+                        req.outputFolderUri, resolvedOutName, mimeFor(req.targetFormat), requireNotNull(audio),
                     )
                 }
                 publishedAudio = outDocUri
@@ -275,10 +297,15 @@ class ConversionEngine(
                 (isPlain && srcFormatExt == "m4s" && req.targetFormat.equals("m4a", ignoreCase = true))
             val inputPath = requireNotNull(inPath)
             val outputPath = requireNotNull(outPath)
+            val progressMapper: (Int) -> Unit = if (isOnline) {
+                { p -> sink.onFileProgress(i, 50 + (p * 50 / 100).coerceIn(0, 49)) }
+            } else {
+                { p -> sink.onFileProgress(i, p) }
+            }
             var r = ffmpeg.execute(
                 inputPath, outputPath, req.targetFormat, req.bitrate,
                 totalDurationMs = probedMs,
-                onProgress = { p -> sink.onFileProgress(i, p) },
+                onProgress = progressMapper,
                 metadata = if (metaPath != null) emptyMap() else tags,
                 coverPath = coverPath,
                 copyAudio = copyAudio,
@@ -289,7 +316,7 @@ class ConversionEngine(
                 r = ffmpeg.execute(
                     inputPath, outputPath, req.targetFormat, req.bitrate,
                     totalDurationMs = probedMs,
-                    onProgress = { p -> sink.onFileProgress(i, p) },
+                    onProgress = progressMapper,
                     metadata = tags,
                     coverPath = coverPath,
                     copyAudio = copyAudio,
@@ -308,7 +335,7 @@ class ConversionEngine(
             val flacWarning = checkFlacWarning(req.targetFormat.lowercase(), outputPath, null)
             val outDocUri = fs.writeOutputFromCache(
                 req.outputFolderUri,
-                outName(displayName, req.targetFormat, decoderMatch?.encryptedExtension),
+                resolvedOutName,
                 mimeFor(req.targetFormat),
                 outputPath,
             )

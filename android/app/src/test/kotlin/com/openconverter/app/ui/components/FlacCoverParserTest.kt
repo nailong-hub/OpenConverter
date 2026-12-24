@@ -71,4 +71,16 @@ class FlacCoverParserTest {
         assertEquals(1, computeSampleSize(0, 100))
         assertEquals(1, computeSampleSize(-1, -1))
     }
+
+    @Test fun bounded_lru_cache_evicts_least_recently_used_entry() {
+        val cache = BoundedLruCache<String, String>(maxEntries = 2)
+        cache.put("a", "1")
+        cache.put("b", "2")
+        assertEquals("1", cache.get("a")) // touch a so b becomes eldest
+        cache.put("c", "3")
+        assertEquals("1", cache.get("a"))
+        assertNull(cache.get("b"))
+        assertEquals("3", cache.get("c"))
+        assertEquals(2, cache.size())
+    }
 }

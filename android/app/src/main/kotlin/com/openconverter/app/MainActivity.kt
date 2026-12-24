@@ -25,6 +25,8 @@ import com.openconverter.app.ui.dock.GlyphDock
 import com.openconverter.app.ui.history.HistoryScreen
 import com.openconverter.app.ui.home.HomeScreen
 import com.openconverter.app.ui.home.HomeViewModel
+import com.openconverter.app.ui.online.OnlineScreen
+import com.openconverter.app.ui.online.OnlineViewModel
 import com.openconverter.app.ui.settings.SettingsScreen
 import com.openconverter.app.ui.settings.SettingsViewModel
 import com.openconverter.app.ui.theme.OpenConverterTheme
@@ -32,6 +34,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val homeVm: HomeViewModel by viewModels()
+    private val onlineVm: OnlineViewModel by viewModels()
     private val updateVm: com.openconverter.app.update.UpdateViewModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -95,6 +98,11 @@ class MainActivity : ComponentActivity() {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
+                            "online" -> OnlineScreen(
+                                onlineViewModel = onlineVm,
+                                homeViewModel = homeVm,
+                                onNavigateToConvert = { tab = "convert" },
+                            )
                             "history" -> HistoryScreen()
                             "settings" -> SettingsScreen(
                                 viewModel = settingsVm,

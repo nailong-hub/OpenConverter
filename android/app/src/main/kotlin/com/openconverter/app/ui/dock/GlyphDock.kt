@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.openconverter.app.R
 
@@ -34,6 +35,7 @@ fun GlyphDock(
 ) {
     val items = listOf(
         DockItem("convert", DockIcons.convert, R.string.nav_convert),
+        DockItem("online", DockIcons.online, R.string.nav_online),
         DockItem("history", DockIcons.history, R.string.nav_history),
         DockItem("settings", DockIcons.settings, R.string.nav_settings),
         DockItem("about", DockIcons.about, R.string.nav_about),
@@ -68,7 +70,14 @@ fun GlyphDock(
                     tint = tint,
                     modifier = Modifier.size(22.dp),
                 )
-                Text(stringResource(item.label), color = tint, style = MaterialTheme.typography.labelSmall)
+                Text(
+                    stringResource(item.label),
+                    color = tint,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

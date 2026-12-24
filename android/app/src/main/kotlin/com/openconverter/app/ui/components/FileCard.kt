@@ -26,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.openconverter.app.R
+import com.openconverter.app.online.JvmOnlineHttpPort
+import com.openconverter.app.online.OnlineUrlValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
@@ -116,6 +118,39 @@ internal fun extractFlacPictureBytes(input: InputStream, maxBytes: Int = 4 * 102
     return null
 }
 
+internal class BoundedLruCache<K, V>(private val maxEntries: Int = 32) {
+    private val map = object : LinkedHashMap<K, V>(maxEntries, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean =
+            size > maxEntries
+    }
+
+    @Synchronized
+    fun get(key: K): V? = map[key]
+
+    @Synchronized
+    fun put(key: K, value: V) {
+        if (maxEntries <= 0) return
+        map[key] = value
+    }
+
+    @Synchronized
+    fun size(): Int = map.size
+}
+
+internal object CoverCache {
+    private val cache = BoundedLruCache<String, ImageBitmap>(maxEntries = 32)
+    fun get(key: String): ImageBitmap? = cache.get(key)
+    fun put(key: String, bitmap: ImageBitmap) = cache.put(key, bitmap)
+}
+
+internal fun formatDuration(seconds: Int): String {
+    if (seconds <= 0) return ""
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
+
 internal fun computeSampleSize(width: Int, height: Int, maxDim: Int = 320): Int {
     if (width <= 0 || height <= 0 || maxDim <= 0) return 1
     var sample = 1
@@ -125,36 +160,63 @@ internal fun computeSampleSize(width: Int, height: Int, maxDim: Int = 320): Int 
 }
 
 @Composable
-private fun Cover(uri: String) {
+fun Cover(uri: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val art by produceState<ImageBitmap?>(null, uri) {
-        value = null
+    val cached = remember(uri) { if (uri.isNotBlank()) CoverCache.get(uri) else null }
+    val art by produceState<ImageBitmap?>(cached, uri) {
+        if (uri.isBlank()) {
+            value = null
+            return@produceState
+        }
+        val existing = CoverCache.get(uri)
+        if (existing != null) {
+            value = existing
+            return@produceState
+        }
         value = withContext(Dispatchers.IO) {
             try {
-                val parsed = Uri.parse(uri)
-                val reader = MediaMetadataRetriever()
-                val bytes = try {
-                    reader.setDataSource(context, parsed)
-                    reader.embeddedPicture
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    reader.release()
-                } ?: runCatching {
-                    context.contentResolver.openInputStream(parsed)?.buffered()?.use {
-                        extractFlacPictureBytes(it)
-                    }
-                }.getOrNull() ?: return@withContext null
+                val bytes = if (uri.startsWith("https://", ignoreCase = true)) {
+                    if (!OnlineUrlValidator.isAllowedCoverUrl(uri)) return@withContext null
+                    JvmOnlineHttpPort().getBytes(
+                        url = uri,
+                        headers = mapOf(
+                            "User-Agent" to "OpenConverter-Android/1.4.8",
+                            "Referer" to "https://www.bilibili.com/",
+                        ),
+                        timeoutMs = 8_000,
+                        maxBytes = OnlineUrlValidator.MAX_COVER_BYTES,
+                        validateUrl = OnlineUrlValidator::validateCoverUrl,
+                    )?.takeIf { OnlineUrlValidator.isValidImageHeader(it) } ?: return@withContext null
+                } else if (uri.startsWith("http://", ignoreCase = true)) {
+                    return@withContext null
+                } else {
+                    val parsed = Uri.parse(uri)
+                    val reader = MediaMetadataRetriever()
+                    try {
+                        reader.setDataSource(context, parsed)
+                        reader.embeddedPicture
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        reader.release()
+                    } ?: runCatching {
+                        context.contentResolver.openInputStream(parsed)?.buffered()?.use {
+                            extractFlacPictureBytes(it)
+                        }
+                    }.getOrNull() ?: return@withContext null
+                }
                 val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
                 if (opts.outWidth <= 0 || opts.outHeight <= 0) return@withContext null
                 opts.inSampleSize = computeSampleSize(opts.outWidth, opts.outHeight, 320)
                 opts.inJustDecodeBounds = false
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()?.also {
+                    CoverCache.put(uri, it)
+                }
             } catch (_: Exception) { null }
         }
     }
-    val square = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp))
+    val square = modifier.size(48.dp).clip(RoundedCornerShape(10.dp))
     art?.let { Image(it, null, square, contentScale = ContentScale.Crop) } ?: WaveArt(square)
 }
 
@@ -162,6 +224,7 @@ private fun Cover(uri: String) {
 fun FileCard(
     name: String, sizeBytes: Long, state: FileState, percent: Int, error: String?,
     artworkUri: String, onRemove: (() -> Unit)?, modifier: Modifier = Modifier,
+    isOnline: Boolean = false, durationSec: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -175,13 +238,26 @@ fun FileCard(
                 Cover(artworkUri)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name.substringBeforeLast('.'), style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (isOnline) name else name.substringBeforeLast('.'),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val ext = if (name.endsWith(".kgg.flac", true)) "KGG" else name.substringAfterLast('.', "").uppercase()
+                        val ext = when {
+                            isOnline -> "BILIBILI"
+                            name.endsWith(".kgg.flac", true) -> "KGG"
+                            else -> name.substringAfterLast('.', "").uppercase()
+                        }
                         if (ext.isNotEmpty()) Text(ext.take(8), Modifier.background(colors.surfaceVariant, RoundedCornerShape(5.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
-                        Text(formatBytes(sizeBytes), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        val metaLabel = if (isOnline && durationSec != null && durationSec > 0) {
+                            formatDuration(durationSec)
+                        } else {
+                            formatBytes(sizeBytes)
+                        }
+                        if (metaLabel.isNotEmpty()) Text(metaLabel, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         Text(labelFor(state, percent), style = MaterialTheme.typography.labelMedium, color = colorFor(state))
                     }
                 }

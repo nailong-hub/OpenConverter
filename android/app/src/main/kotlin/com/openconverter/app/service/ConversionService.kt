@@ -228,6 +228,9 @@ class ConversionService : Service() {
                     },
                     multiSourceLyrics = multiSourceLyrics,
                     coverResolver = coverResolver,
+                    onlineDownloader = com.openconverter.app.online.BilibiliAudioClient(
+                        userAgent = "OpenConverter-Android/${com.openconverter.app.BuildConfig.VERSION_NAME}",
+                    ),
                 )
                 val history: HistoryPort = JsonHistoryStore(applicationContext.filesDir)
                 val results = engine.convertAll(

@@ -34,6 +34,9 @@ data class FileEntry(
     val percent: Int = 0,
     val error: String? = null,
     val outputUri: String? = null,
+    val isOnline: Boolean = false,
+    val durationSec: Int? = null,
+    val coverUrl: String? = null,
 )
 
 data class HomeUiState(
@@ -157,6 +160,44 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         _state.update { it.copy(files = (it.files.filter { f -> f.state == FileState.Pending } + entries).distinctBy { f -> f.uri }, batchId = null) }
+    }
+
+    fun addOnlineEntry(
+        canonicalUrl: String,
+        displayName: String,
+        durationSec: Int?,
+        coverUrl: String?,
+    ): Boolean {
+        if (_state.value.running) return false
+        val entry = FileEntry(
+            uri = canonicalUrl,
+            displayName = displayName,
+            sizeBytes = -1L,
+            isOnline = true,
+            durationSec = durationSec,
+            coverUrl = coverUrl,
+        )
+        _state.update {
+            it.copy(
+                files = (it.files.filter { f -> f.state == FileState.Pending } + entry).distinctBy { f -> f.uri },
+                batchId = null,
+            )
+        }
+        return true
+    }
+
+    fun startOnlineNow(
+        context: Context,
+        canonicalUrl: String,
+        displayName: String,
+        durationSec: Int?,
+        coverUrl: String?,
+    ): Boolean {
+        val current = _state.value
+        if (current.running || current.outputFolderUri == null || current.folderError != null) return false
+        if (!addOnlineEntry(canonicalUrl, displayName, durationSec, coverUrl)) return false
+        start(context)
+        return true
     }
     fun setOutputFolder(uri: Uri) {
         val ctx = getApplication<Application>()

@@ -1,5 +1,8 @@
 package com.openconverter.app.engine
 
+import com.openconverter.app.online.OnlineAudioException
+import com.openconverter.app.online.OnlineErrorCode
+
 /**
  * Structured conversion error classifier mirroring `src/main/error-classifier.js`.
  * Keeps UI and history free of raw English stack traces.
@@ -20,10 +23,31 @@ object ErrorClassifier {
     const val UNSUPPORTED_FORMAT = "unsupported_format"
     const val NETWORK_ERROR = "network_error"
     const val FFMPEG_ERROR = "ffmpeg_error"
+    const val ONLINE_UNSUPPORTED = "online_unsupported"
+    const val ONLINE_RATE_LIMITED = "online_rate_limited"
+    const val ONLINE_PRIVATE_OR_PAID = "online_private_or_paid"
+    const val ONLINE_INVALID_MEDIA = "online_invalid_media"
     const val UNKNOWN = "unknown"
 
-    fun classify(throwable: Throwable): ClassifiedError =
-        classifyMessage(throwable.message ?: throwable::class.simpleName ?: "error")
+    fun classify(throwable: Throwable): ClassifiedError {
+        if (throwable is OnlineAudioException) {
+            val code = when (throwable.code) {
+                OnlineErrorCode.CANCELLED -> CANCELLED
+                OnlineErrorCode.RATE_LIMITED -> ONLINE_RATE_LIMITED
+                OnlineErrorCode.PRIVATE_OR_PAID -> ONLINE_PRIVATE_OR_PAID
+                OnlineErrorCode.INVALID_MEDIA, OnlineErrorCode.NO_AUDIO_STREAM -> ONLINE_INVALID_MEDIA
+                OnlineErrorCode.NETWORK_ERROR, OnlineErrorCode.HTTP_ERROR -> NETWORK_ERROR
+                OnlineErrorCode.UNSUPPORTED_URL,
+                OnlineErrorCode.PLATFORM_UNSUPPORTED,
+                OnlineErrorCode.PLAYLIST_NOT_SUPPORTED,
+                OnlineErrorCode.LIVE_NOT_SUPPORTED,
+                OnlineErrorCode.DURATION_EXCEEDED,
+                OnlineErrorCode.SIZE_EXCEEDED -> ONLINE_UNSUPPORTED
+            }
+            return ClassifiedError(code, throwable.message, throwable.message)
+        }
+        return classifyMessage(throwable.message ?: throwable::class.simpleName ?: "error")
+    }
 
     fun classifyMessage(rawMessage: String): ClassifiedError {
         val raw = rawMessage.trim()
@@ -99,6 +123,11 @@ object ErrorClassifier {
             val ext = Regex("""no decoder for (\S+)""", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)
             val msg = if (!ext.isNullOrBlank()) "不支持的文件格式：$ext" else "不支持的文件格式"
             return ClassifiedError(UNSUPPORTED_FORMAT, msg, raw)
+        }
+
+        // Online rate limit / risk control
+        if (lower.contains("412") && (lower.contains("bilibili") || lower.contains("风控") || lower.contains("限流"))) {
+            return ClassifiedError(ONLINE_RATE_LIMITED, raw, raw)
         }
 
         // Network errors

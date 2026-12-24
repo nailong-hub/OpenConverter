@@ -20,6 +20,11 @@ object DockIcons {
         "M7,23 L3,19 L7,15",
         "M21,13 V15 A4,4 0 0 1 17,19 H3",
     )
+    val online: ImageVector = strokeIcon(
+        "Online",
+        "M10,13 a5,5 0 0 0 7.54,0.54 l3,-3 a5,5 0 0 0 -7.07,-7.07 l-1.72,1.71",
+        "M14,11 a5,5 0 0 0 -7.54,-0.54 l-3,3 a5,5 0 0 0 7.07,7.07 l1.71,-1.71",
+    )
     val history: ImageVector = strokeIcon(
         "History",
         "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2",

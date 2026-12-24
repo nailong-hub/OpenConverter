@@ -1,5 +1,7 @@
 package com.openconverter.app.engine
 
+import com.openconverter.app.online.OnlineAudioException
+import com.openconverter.app.online.OnlineErrorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,5 +37,14 @@ class ErrorClassifierTest {
         assertEquals(ErrorClassifier.KEY_MISSING, classified.code)
         assertTrue(classified.message.contains("abc123"))
         assertTrue(classified.message.contains("播放一次"))
+    }
+
+    @Test fun classifies_online_audio_exceptions_without_losing_message() {
+        val rate = ErrorClassifier.classify(OnlineAudioException(OnlineErrorCode.RATE_LIMITED, "触发 Bilibili 风控限流（HTTP 412）"))
+        assertEquals(ErrorClassifier.ONLINE_RATE_LIMITED, rate.code)
+        assertTrue(rate.message.contains("412"))
+
+        val unsupported = ErrorClassifier.classify(OnlineAudioException(OnlineErrorCode.PLATFORM_UNSUPPORTED, "暂未接入 YouTube"))
+        assertEquals(ErrorClassifier.ONLINE_UNSUPPORTED, unsupported.code)
     }
 }
