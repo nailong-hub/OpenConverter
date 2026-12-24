@@ -25,15 +25,22 @@ build/original-app/
 build/*.img
 
 # Documentation (internal planning/spec/notes — not part of the shipped project)
-docs/
-docs/superpowers/
+docs/*
+!docs/third-party-yt-dlp-2026.12.12.txt
+!docs/windows-portable.md
+implementation_plan.md
+walkthrough.md
+task.md
+reports/
+local-test-samples/
+assets/screenshots/
 
 # Previous work / leftover scaffolding
 .junk/
 app.asar
 app.asar.unpacked/
 
-# Local tooling config
+# Local tooling config & caches
 .claude/
 .codegraph/
 .mcp.json
@@ -42,6 +49,15 @@ opencode.jsonc
 data/
 gpt-image2-output/
 AGENTS.md
+.wrangler/
+.gemini/
+.agent/
+.agents/
+.cursor/
+.entire/
+.env
+.env.*
+!.env.example
 
 # IDE
 .vscode/
@@ -62,7 +78,24 @@ Thumbs.db
 *.tmp
 
 # Windows build artifacts (downloaded by scripts/setup-win-deps.sh, not committed)
-scripts/win-deps/
+scripts/win-deps/*
+!scripts/win-deps/yt-dlp.version.json
+!scripts/win-deps/yt-dlp.exe.sha256
+!scripts/win-deps/yt-dlp.NOTICE.txt
+
+# Release & packaging outputs
+dist/
+dist-linux/
+dist-android/
+*.exe
+*.msi
+*.deb
+*.rpm
+*.AppImage
+*.zip
+*.tar.gz
+*.apk
+*.aab
 
 # Generated Windows icon (created by ImageMagick during setup-win-deps.sh)
 build/icons/*.ico
