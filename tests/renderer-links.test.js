@@ -479,3 +479,67 @@ test('Bilibili page>1 keeps - P{page} suffix and distinct URLs with the same tit
   // Queue keys are distinct so convert:progress cannot cross-talk
   assert.equal(new Set(h.state.files.map((f) => f.path)).size, 3);
 });
+
+test('Online view markup includes #i-link symbol, 5 formats, 4 bitrates, folder icon, and data-i18n', () => {
+  assert.match(html, /<symbol id="i-link"/);
+  assert.match(html, /id="nav-badge-online"/);
+  assert.match(html, /id="link-compliance-hint"/);
+  const onlineStart = html.indexOf('id="view-online"');
+  const onlineEnd = html.indexOf('id="view-history"');
+  assert.ok(onlineStart > 0 && onlineEnd > onlineStart);
+  const onlineHtml = html.slice(onlineStart, onlineEnd);
+  for (const fmt of ['mp3', 'flac', 'wav', 'm4a', 'ogg']) {
+    assert.match(onlineHtml, new RegExp(`<option value="${fmt}">`));
+  }
+  for (const q of ['320k', '256k', '192k', '128k']) {
+    assert.match(onlineHtml, new RegExp(`<option value="${q}">`));
+  }
+  assert.match(onlineHtml, /<use href="#i-folder"\/>/);
+  for (const key of ['link_resolve', 'online_options_title', 'label_format', 'label_quality', 'btn_choose_folder', 'link_add_selected', 'online_start']) {
+    assert.match(onlineHtml, new RegExp(`data-i18n="${key}"`));
+  }
+});
+
+test('formatYtdlpStatus maps bundled source and history helper tolerates ts and timestamp', () => {
+  const hZh = harness({ tauri: true, language: 'zh' });
+  hZh.state.ytdlp = { ok: true, bin: 'C:\\app\\yt-dlp.exe', source: 'bundled', version: '2026.12.12' };
+  hZh.ctx.renderYtdlpStatus();
+  assert.match(hZh.$('ytdlp-status-text').textContent, /内置引擎/);
+
+  const hEn = harness({ tauri: true, language: 'en' });
+  hEn.state.ytdlp = { ok: true, bin: 'C:\\app\\yt-dlp.exe', source: 'bundled', version: '2026.12.12' };
+  hEn.ctx.renderYtdlpStatus();
+  assert.match(hEn.$('ytdlp-status-text').textContent, /bundled/);
+
+  const fnCtx = vm.createContext({
+    t: (k, r = {}) => (r.mins != null ? `${r.mins}m` : k),
+    Date,
+  });
+  vm.runInContext(part('function formatRelativeTime(', 'init().catch('), fnCtx);
+  assert.equal(fnCtx.formatRelativeTime(undefined), '');
+  assert.equal(fnCtx.formatRelativeTime(NaN), '');
+  assert.equal(fnCtx.formatRelativeTime(Date.now() - 120_000), '2m');
+});
+
+test('Online view hides convert-view link-panel in Tauri and saves Settings yt-dlp override', async () => {
+  const h = harness({
+    tauri: true,
+    language: 'zh',
+    handlers: {
+      'config:set': () => ({ ok: true }),
+      'ytdlp:status': () => ({ ok: true, bin: 'D:\\bin\\yt-dlp.exe', source: 'config', version: '2026.12.12' }),
+    },
+  });
+  h.ctx.applyLinkUiMode();
+  assert.equal(h.$('link-panel').hidden, true);
+  assert.match(h.$('online-link-compliance').textContent, /完整 HTTPS 公开单视频/);
+
+  vm.runInContext(part("  const ytdlpInput = $('ytdlp-path-input');", '  // ekey (QQ Music)'), h.ctx);
+  h.$('ytdlp-path-input').value = 'D:\\bin\\yt-dlp.exe';
+  await h.$('ytdlp-path-input').trigger('input');
+  assert.equal(h.$('ytdlp-check-row').hidden, false);
+  await h.$('ytdlp-save-btn').trigger('click');
+  assert.equal(h.state.savedYtdlpPath, 'D:\\bin\\yt-dlp.exe');
+  assert.deepEqual(h.calls[0], ['config:set', { patch: { ytdlpPath: 'D:\\bin\\yt-dlp.exe' } }]);
+  assert.deepEqual(h.calls[1], ['ytdlp:status', { ytdlpPath: 'D:\\bin\\yt-dlp.exe' }]);
+});

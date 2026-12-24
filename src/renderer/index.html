@@ -24,6 +24,7 @@
       <symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
       <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07.07l2-2a5 5 0 0 0-7.07-7.07l-1.15 1.15"/><path d="M14 11a5 5 0 0 0-7.07-.07l-2 2A5 5 0 0 0 7 20l1.15-1.15"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
     </defs>
@@ -56,7 +57,7 @@
       <nav class="nav" id="nav">
         <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
         <button class="nav-item active" data-view="convert"><svg class="ico"><use href="#i-convert"/></svg><span data-i18n="nav_convert">Convert</span><span class="nav-badge" id="nav-badge-convert" hidden></span></button>
-        <button class="nav-item" data-view="online"><svg class="ico"><use href="#i-link"/></svg><span data-i18n="nav_online">Online</span></button>
+        <button class="nav-item" data-view="online"><svg class="ico"><use href="#i-link"/></svg><span data-i18n="nav_online">Online</span><span class="nav-badge" id="nav-badge-online" hidden></span></button>
         <button class="nav-item" data-view="history"><svg class="ico"><use href="#i-history"/></svg><span data-i18n="nav_history">History</span></button>
         <button class="nav-item" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="nav_settings">Settings</span></button>
         <button class="nav-item" data-view="about"><svg class="ico"><use href="#i-info"/></svg><span data-i18n="nav_about">About</span></button>
@@ -135,7 +136,7 @@
                 <button id="link-add-btn" class="btn btn-text" type="button" data-i18n="link_add_selected">Add to queue</button>
               </div>
             </div>
-            <div class="settings-hint" data-i18n="link_compliance">For personal study and authorized content only — no DRM or paywall circumvention.</div>
+            <div class="settings-hint" id="link-compliance-hint" data-i18n="link_compliance">For personal study and authorized content only — no DRM or paywall circumvention.</div>
           </div>
 
           <div class="queue" id="queue" hidden>
@@ -157,7 +158,60 @@
           </div>
         </div>
 
-        <div id="view-online" class="view"><div class="list-container online-container"><div class="list-group"><div class="list-item stack"><div id="online-engine-status" class="online-engine-status"></div><div class="link-input-row"><input id="online-link-input" class="text-input" type="url"/><button id="online-resolve-btn" class="btn btn-secondary" type="button">Resolve</button></div><div id="online-link-result" class="link-result" hidden><span id="online-link-platform"></span><span id="online-link-title"></span><div id="online-link-pages"></div></div><div id="online-link-compliance" class="settings-hint"></div></div></div><h3>Output</h3><div class="list-group"><div class="list-item stack"><select id="online-format-select" class="text-input"><option value="mp3">MP3</option><option value="flac">FLAC</option></select><select id="online-quality-select" class="text-input"><option value="320k">320 kbps</option></select><div><button id="online-open-output-btn" class="icon-btn"></button><span id="online-output-dir"></span><button id="online-pick-output-btn" class="btn btn-text">Choose folder</button></div><span id="online-queue-status" class="settings-hint"></span><button id="online-add-btn" class="btn btn-text">Add to queue</button><button id="online-start-btn" class="btn btn-primary">Start conversion</button></div></div></div></div>
+        <div id="view-online" class="view">
+          <div class="list-container online-container">
+            <div class="list-group">
+              <div class="list-item stack">
+                <div class="online-engine-status settings-hint" id="online-engine-status"></div>
+                <div class="link-input-row">
+                  <input id="online-link-input" class="text-input" type="url" autocomplete="off" spellcheck="false"
+                         placeholder="https://www.bilibili.com/video/BV... · https://youtube.com/watch?v=..." />
+                  <button id="online-resolve-btn" class="btn btn-secondary" type="button" data-i18n="link_resolve">Resolve</button>
+                </div>
+                <div id="online-link-result" class="link-result" hidden>
+                  <div class="link-result-head">
+                    <span id="online-link-platform" class="chip"></span>
+                    <span id="online-link-title" class="link-title"></span>
+                  </div>
+                  <div id="online-link-pages" class="link-pages list-group"></div>
+                </div>
+                <div class="settings-hint" id="online-link-compliance"></div>
+              </div>
+            </div>
+            <h3 class="list-group-title" data-i18n="online_options_title">Output</h3>
+            <div class="list-group">
+              <div class="list-item stack">
+                <div class="row online-options-row">
+                  <label class="tool-kicker" for="online-format-select" data-i18n="label_format">Format</label>
+                  <select id="online-format-select" class="text-input online-select">
+                    <option value="mp3">MP3</option>
+                    <option value="flac">FLAC</option>
+                    <option value="wav">WAV</option>
+                    <option value="m4a">M4A / AAC</option>
+                    <option value="ogg">OGG / Opus</option>
+                  </select>
+                  <label class="tool-kicker" for="online-quality-select" data-i18n="label_quality">Quality</label>
+                  <select id="online-quality-select" class="text-input online-select">
+                    <option value="320k">320 kbps</option>
+                    <option value="256k">256 kbps</option>
+                    <option value="192k">192 kbps</option>
+                    <option value="128k">128 kbps</option>
+                  </select>
+                </div>
+                <div class="output-picker online-output-picker">
+                  <button id="online-open-output-btn" class="btn btn-icon" type="button" aria-label="Open output folder"><svg class="ico"><use href="#i-folder"/></svg></button>
+                  <span id="online-output-dir" class="output-dir-text"></span>
+                  <button id="online-pick-output-btn" class="btn btn-text" type="button" data-i18n="btn_choose_folder">Choose folder</button>
+                </div>
+                <div class="online-actions">
+                  <span id="online-queue-status" class="settings-hint"></span>
+                  <button id="online-add-btn" class="btn btn-text" type="button" data-i18n="link_add_selected">Add to queue</button>
+                  <button id="online-start-btn" class="btn btn-primary" type="button" data-i18n="online_start">Start conversion</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div id="view-history" class="view">
           <div class="list-container">

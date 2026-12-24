@@ -437,6 +437,7 @@ where
                         "outputPath": output_str,
                         "targetFormat": res.format,
                         "status": "success",
+                        "ts": ts,
                         "timestamp": ts,
                         "durationMs": res.duration_ms,
                     }),
@@ -486,6 +487,7 @@ where
                         "targetFormat": conv_cfg.format,
                         "status": "error",
                         "error": msg,
+                        "ts": ts,
                         "timestamp": ts,
                     }),
                 );
@@ -575,7 +577,7 @@ fn record_plain_history(dir: &Path, results: &[Value], format: &str) {
             .map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let time = now_ms();
         let mut entry = json!({
-            "id": format!("h-{time}-{index}"), "timestamp": time,
+            "id": format!("h-{time}-{index}"), "ts": time, "timestamp": time,
             "inputName": name(&result["inputPath"]), "targetFormat": format,
         });
         if let Some(error) = result.get("error") {
@@ -607,6 +609,11 @@ async fn oc_invoke(
             let cpus = std::thread::available_parallelism()
                 .map(|n| n.get())
                 .unwrap_or(1);
+            let system_dark = app
+                .get_webview_window("main")
+                .and_then(|w| w.theme().ok())
+                .map(|t| matches!(t, tauri::Theme::Dark))
+                .unwrap_or(true);
             Ok(json!({
                 "platform": platform_name(),
                 "arch": arch_name(),
@@ -617,12 +624,12 @@ async fn oc_invoke(
                 "homedir": homedir,
                 "tmpdir": tmpdir,
                 "release": "tauri",
-                "systemDark": true,
+                "systemDark": system_dark,
             }))
         }
 
         "decoders:list" => Ok(json!({
-            "implemented": ["ncm", "qmc", "kgg"],
+            "implemented": ["ncm", "qmc", "kgg", "kgm", "kwm", "uc"],
             "supported": SUPPORTED_ENCRYPTED_EXTS,
             "requiresKey": REQUIRES_KEY_EXTS,
             "requiresEkey": REQUIRES_EKEY_EXTS,
@@ -1108,14 +1115,16 @@ async fn oc_invoke(
                                 "durationMs": r.duration_ms,
                                 "warning": warn_obj,
                             }));
+                            let ts = now_ms();
                             append_history(&app_data_dir, &json!({
-                                "id": format!("h-{}-{}", now_ms(), idx),
+                                "id": format!("h-{ts}-{idx}"),
                                 "inputName": input_name,
                                 "outputName": out_name,
                                 "outputPath": r.output_path,
                                 "targetFormat": r.format,
                                 "status": "success",
-                                "timestamp": now_ms(),
+                                "ts": ts,
+                                "timestamp": ts,
                                 "durationMs": r.duration_ms,
                             }));
                             out_results.push(json!({
@@ -1137,13 +1146,15 @@ async fn oc_invoke(
                                 "error": err,
                                 "errorCode": code,
                             }));
+                            let ts = now_ms();
                             append_history(&app_data_dir, &json!({
-                                "id": format!("h-{}-{}", now_ms(), idx),
+                                "id": format!("h-{ts}-{idx}"),
                                 "inputName": input_name,
                                 "targetFormat": format,
                                 "status": "error",
                                 "error": err,
-                                "timestamp": now_ms(),
+                                "ts": ts,
+                                "timestamp": ts,
                             }));
                             out_results.push(json!({
                                 "jobId": job_id,

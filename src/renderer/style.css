@@ -676,3 +676,27 @@ code { font-family: 'SF Mono', Menlo, monospace; background: var(--bg-elevated-2
 .link-page span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-page input { accent-color: var(--accent); }
 .link-result-actions { display: flex; justify-content: flex-end; }
+
+/* ---------- Online parsing view ---------- */
+.online-container { display: flex; flex-direction: column; gap: 14px; }
+.online-engine-status { min-height: 18px; }
+.online-options-row { flex-wrap: wrap; gap: 10px; align-items: center; }
+.online-select { flex: 0 1 150px; min-width: 118px; }
+.online-output-picker {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.online-output-picker .output-dir-text {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-secondary); font-size: var(--t-note);
+}
+.online-actions {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.online-actions .settings-hint { margin-right: auto; }
+.online-actions .settings-hint.ok { color: var(--ok); }
+.online-actions .settings-hint.warn { color: var(--warn); }
