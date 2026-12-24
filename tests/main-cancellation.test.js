@@ -35,8 +35,8 @@ function loadMain(convertOne, onProgress = () => {}) {
   const originalLoad = Module._load;
   Module._load = function (request, parent, isMain) {
     if (request === 'electron') return electron;
-    if (parent?.filename.endsWith('/src/main/index.js') && request === './config') return config;
-    if (parent?.filename.endsWith('/src/main/index.js') && request === './pipeline') return pipeline;
+    if (parent?.filename.replace(/\\/g, '/').endsWith('/src/main/index.js') && request === './config') return config;
+    if (parent?.filename.replace(/\\/g, '/').endsWith('/src/main/index.js') && request === './pipeline') return pipeline;
     return originalLoad.call(this, request, parent, isMain);
   };
   const mainPath = require.resolve('../src/main/index');
