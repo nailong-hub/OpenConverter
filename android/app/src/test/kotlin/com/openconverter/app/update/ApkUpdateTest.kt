@@ -69,7 +69,7 @@ class ApkUpdateTest {
         val attemptedUrls = mutableListOf<String>()
         try {
             ApkUpdate.download(
-                "https://github.com/nowa277/OpenConverter/releases/download/v1.4.5/app.apk",
+                "https://github.com/nailong-hub/OpenConverter/releases/download/v1.4.5/app.apk",
                 destination,
                 connect = { urlStr ->
                     attemptedUrls.add(urlStr)
@@ -88,7 +88,7 @@ class ApkUpdateTest {
             )
             assertArrayEquals(testData, destination.readBytes())
             assertTrue(attemptedUrls.size >= 2)
-            assertEquals("https://github.com/nowa277/OpenConverter/releases/download/v1.4.5/app.apk", attemptedUrls[0])
+            assertEquals("https://github.com/nailong-hub/OpenConverter/releases/download/v1.4.5/app.apk", attemptedUrls[0])
             assertTrue(attemptedUrls[1].contains("ghfast.top") || attemptedUrls[1].contains("ghproxy"))
         } finally { root.deleteRecursively() }
     }

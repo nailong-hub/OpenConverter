@@ -16,10 +16,10 @@ fun propOrEnv(propKey: String, envKey: String): String? =
 
 val injectedVersionName = (project.findProperty("ocVersionName") as String?)?.takeIf { it.isNotBlank() }
     ?: System.getenv("OC_VERSION_NAME")?.takeIf { it.isNotBlank() }
-    ?: "1.4.7"
+    ?: "1.4.8"
 val injectedVersionCode = (project.findProperty("ocVersionCode") as String?)?.toIntOrNull()
     ?: System.getenv("OC_VERSION_CODE")?.toIntOrNull()
-    ?: 19
+    ?: 20
 
 android {
     namespace = "com.openconverter.app"

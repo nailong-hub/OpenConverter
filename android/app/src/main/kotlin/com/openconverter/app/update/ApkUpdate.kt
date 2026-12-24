@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object ApkUpdate {
-    const val RELEASES = "https://api.github.com/repos/nowa277/OpenConverter/releases?per_page=30"
+    const val RELEASES = "https://api.github.com/repos/nailong-hub/OpenConverter/releases?per_page=30"
 
     fun mirrorUrls(originalUrl: String): List<String> {
         val urls = mutableListOf(originalUrl)
