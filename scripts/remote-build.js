@@ -10,10 +10,12 @@
  *   node scripts/remote-build.js test-core
  *   node scripts/remote-build.js test-tauri
  *   node scripts/remote-build.js test-js
+ *   node scripts/remote-build.js test-android
  *   node scripts/remote-build.js test-all
  *   node scripts/remote-build.js build-linux [--pull]
  *   node scripts/remote-build.js build-win-core [--pull]
  *   node scripts/remote-build.js build-win-tauri [--pull] [--with-win-deps]
+ *   node scripts/remote-build.js build-android [--pull]
  *   node scripts/remote-build.js exec -- <command...>
  */
 
@@ -32,12 +34,17 @@ const TAR_EXCLUDES = [
   'crates/openconverter-uniffi/target',
   'src-tauri/target',
   'dist-renderer',
+  'dist-linux',
+  'dist-android',
   'release',
   'scripts/win-deps/ffmpeg.exe',
   'scripts/win-deps/ffprobe.exe',
   'scripts/win-deps/yt-dlp.exe',
   'android/app/build',
   'android/.gradle',
+  'android/local.properties',
+  'android/app/libs/ffmpeg-kit-full-gpl.aar',
+  'android/app/src/main/jniLibs',
   'tests/output',
 ];
 
@@ -49,10 +56,15 @@ const RSYNC_EXCLUDES = [
   'crates/openconverter-uniffi/target',
   'src-tauri/target',
   'dist-renderer',
+  'dist-linux',
+  'dist-android',
   'release',
   'scripts/win-deps',
   'android/app/build',
   'android/.gradle',
+  'android/local.properties',
+  'android/app/libs/ffmpeg-kit-full-gpl.aar',
+  'android/app/src/main/jniLibs',
   'tests/output',
 ];
 
@@ -65,6 +77,8 @@ function getConfig(env = process.env) {
     remoteDir: env.OC_REMOTE_DIR || `${defaultBase}/OpenConverter`,
     targetDir: env.OC_REMOTE_TARGET_DIR || `${defaultBase}/target-cache`,
     xwinCacheDir: env.OC_REMOTE_XWIN_CACHE || `${defaultBase}/xwin-cache`,
+    androidSdkDir: env.OC_REMOTE_ANDROID_SDK || `${defaultBase}/android-sdk`,
+    androidNdkDir: env.OC_REMOTE_ANDROID_NDK || '',
     jobs: env.OC_REMOTE_JOBS || '8',
   };
 }
@@ -142,6 +156,21 @@ function npmEnsureSnippet(pkgHash) {
   ].join('\n');
 }
 
+function androidEnvSnippet(cfg) {
+  const ndkLine = cfg.androidNdkDir
+    ? `export ANDROID_NDK_HOME=${shQuote(cfg.androidNdkDir)}`
+    : 'export ANDROID_NDK_HOME="$(ls -1d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1)"';
+  return [
+    'if [ -d /usr/lib/jvm/default-java ]; then export JAVA_HOME=/usr/lib/jvm/default-java; export PATH="$JAVA_HOME/bin:$PATH"; fi',
+    `export ANDROID_HOME=${shQuote(cfg.androidSdkDir)}`,
+    'export ANDROID_SDK_ROOT="$ANDROID_HOME"',
+    ndkLine,
+    'test -n "$ANDROID_NDK_HOME" && test -d "$ANDROID_NDK_HOME"',
+    'chmod +x android/gradlew android/scripts/*.sh',
+    'printf \'sdk.dir=%s\\n\' "$ANDROID_HOME" > android/local.properties',
+  ].join('\n');
+}
+
 function buildTaskScript(opts, cfg, pkgHash = '') {
   const testCore = [
     'echo "=== REMOTE CORE TESTS (default) ==="',
@@ -175,8 +204,30 @@ function buildTaskScript(opts, cfg, pkgHash = '') {
       return `${ensureRenderer}\n${testTauri}`;
     case 'test-js':
       return `${ensureRenderer}\n${testJs}`;
+    case 'test-android':
+      return [
+        androidEnvSnippet(cfg),
+        'echo "=== REMOTE ANDROID JVM TESTS ==="',
+        'bash android/scripts/fetch-ffmpeg-kit.sh',
+        '(cd android && ./gradlew testDebugUnitTest --no-daemon)',
+      ].join('\n');
     case 'test-all':
       return `${testCore}\n${ensureRenderer}\n${testTauri}\n${testJs}`;
+    case 'build-android':
+      return [
+        androidEnvSnippet(cfg),
+        'echo "=== REMOTE ANDROID UNIFFI + APK BUILD ==="',
+        'bash android/scripts/build-rust-android.sh',
+        'bash android/scripts/fetch-ffmpeg-kit.sh',
+        'VER="$(node -e "console.log(require(\'./scripts/check-android-version.js\').readAndroidVersion().versionName)")"',
+        'node scripts/check-android-version.js --tag "v${VER}-android"',
+        '(cd android && ./gradlew testDebugUnitTest assembleDebug --no-daemon)',
+        'mkdir -p dist-android',
+        'rm -f dist-android/*',
+        'cp android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk "dist-android/openconverter-v${VER}-android-arm64-v8a.apk"',
+        'cp android/app/build/outputs/apk/debug/app-x86_64-debug.apk "dist-android/openconverter-v${VER}-android-x86_64.apk"',
+        '(cd dist-android && sha256sum "openconverter-v${VER}-android-arm64-v8a.apk" "openconverter-v${VER}-android-x86_64.apk" > SHA256SUMS.txt && ls -lh --block-size=1)',
+      ].join('\n');
     case 'build-linux':
       return [
         ensureRenderer,
@@ -298,13 +349,22 @@ function pullArtifacts(opts, cfg, rootDir = ROOT) {
     const res = spawnSync('scp', ['-o', 'BatchMode=yes', src, outDir], { stdio: 'inherit' });
     if (res.status !== 0) process.exit(res.status || 1);
     console.log(`Pulled -> ${outDir}`);
+    return;
+  }
+  if (opts.command === 'build-android') {
+    const outDir = path.join(rootDir, 'release', 'remote-android');
+    fs.mkdirSync(outDir, { recursive: true });
+    const src = `${cfg.host}:${cfg.remoteDir}/dist-android/*`;
+    const res = spawnSync('scp', ['-o', 'BatchMode=yes', src, outDir], { stdio: 'inherit' });
+    if (res.status !== 0) process.exit(res.status || 1);
+    console.log(`Pulled -> ${outDir}`);
   }
 }
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.command || opts.command === '--help' || opts.command === '-h') {
-    console.log('Usage: node scripts/remote-build.js <sync|test-core|test-tauri|test-js|test-all|build-linux|build-win-core|build-win-tauri|exec -- cmd> [--pull] [--with-win-deps] [--no-sync]');
+    console.log('Usage: node scripts/remote-build.js <sync|test-core|test-tauri|test-js|test-android|test-all|build-linux|build-win-core|build-win-tauri|build-android|exec -- cmd> [--pull] [--with-win-deps] [--no-sync]');
     process.exit(opts.command ? 0 : 1);
   }
   const cfg = getConfig();

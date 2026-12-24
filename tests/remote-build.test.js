@@ -27,15 +27,21 @@ test('getConfig applies defaults and allows env overrides', () => {
   assert.equal(def.user, 'sesley');
   assert.equal(def.remoteDir, '/home/sesley/builds/OpenConverter');
   assert.equal(def.targetDir, '/home/sesley/builds/target-cache');
+  assert.equal(def.androidSdkDir, '/home/sesley/builds/android-sdk');
+  assert.equal(def.androidNdkDir, '');
   assert.equal(def.jobs, '8');
 
   const custom = rb.getConfig({
     OC_REMOTE_HOST: 'my-vps',
     OC_REMOTE_USER: 'root',
+    OC_REMOTE_ANDROID_SDK: '/opt/android-sdk',
+    OC_REMOTE_ANDROID_NDK: '/opt/android-sdk/ndk/27.2.12479018',
     OC_REMOTE_JOBS: '4',
   });
   assert.equal(custom.host, 'my-vps');
   assert.equal(custom.remoteDir, '/root/builds/OpenConverter');
+  assert.equal(custom.androidSdkDir, '/opt/android-sdk');
+  assert.equal(custom.androidNdkDir, '/opt/android-sdk/ndk/27.2.12479018');
   assert.equal(custom.jobs, '4');
 });
 
@@ -53,6 +59,8 @@ test('buildSyncRemoteScript uses checksum rsync to preserve incremental Cargo mt
   assert.match(script, /rsync -rc --delete/);
   assert.match(script, /--exclude='node_modules'/);
   assert.match(script, /--exclude='scripts\/win-deps'/);
+  assert.match(script, /--exclude='android\/app\/libs\/ffmpeg-kit-full-gpl\.aar'/);
+  assert.match(script, /--exclude='android\/app\/src\/main\/jniLibs'/);
   assert.match(script, /chown -R 'sesley:sesley'/);
 });
 
@@ -75,5 +83,19 @@ test('buildTaskScript generates expected commands for core, tauri, js, and win c
   assert.match(rb.buildTaskScript(rb.parseArgs(['build-win-core']), cfg, 'h1'), /cargo xwin build --release --locked --target x86_64-pc-windows-msvc/);
   assert.match(rb.buildTaskScript(rb.parseArgs(['build-win-tauri']), cfg, 'h1'), /TAURI_CONFIG=/);
   assert.doesNotMatch(rb.buildTaskScript(rb.parseArgs(['build-win-tauri', '--with-win-deps']), cfg, 'h1'), /TAURI_CONFIG=/);
+  assert.match(rb.buildTaskScript(rb.parseArgs(['test-android']), cfg, 'h1'), /fetch-ffmpeg-kit\.sh/);
+  assert.match(rb.buildTaskScript(rb.parseArgs(['test-android']), cfg, 'h1'), /testDebugUnitTest --no-daemon/);
+  const buildAndroid = rb.buildTaskScript(rb.parseArgs(['build-android', '--pull']), cfg, 'h1');
+  assert.match(buildAndroid, /build-rust-android\.sh/);
+  assert.match(buildAndroid, /check-android-version\.js --tag/);
+  assert.match(buildAndroid, /assembleDebug --no-daemon/);
+  assert.match(buildAndroid, /SHA256SUMS\.txt/);
+  const customAndroid = rb.buildTaskScript(
+    rb.parseArgs(['test-android']),
+    rb.getConfig({ OC_REMOTE_ANDROID_SDK: '/opt/sdk', OC_REMOTE_ANDROID_NDK: '/opt/ndk' }),
+    'h1'
+  );
+  assert.match(customAndroid, /ANDROID_HOME='\/opt\/sdk'/);
+  assert.match(customAndroid, /ANDROID_NDK_HOME='\/opt\/ndk'/);
   assert.match(rb.buildTaskScript(rb.parseArgs(['exec', '--', 'echo', "a'b"]), cfg, 'h1'), /'echo' 'a'\\''b'/);
 });

@@ -22,9 +22,11 @@
     "remote:sync": "node scripts/remote-build.js sync",
     "remote:test": "node scripts/remote-build.js test-all",
     "remote:test:rust": "node scripts/remote-build.js test-core",
+    "remote:test:android": "node scripts/remote-build.js test-android",
     "remote:build:win-core": "node scripts/remote-build.js build-win-core --pull",
     "remote:build:win": "node scripts/remote-build.js build-win-tauri --pull",
-    "remote:build:linux": "node scripts/remote-build.js build-linux --pull"
+    "remote:build:linux": "node scripts/remote-build.js build-linux --pull",
+    "remote:build:android": "node scripts/remote-build.js build-android --pull"
   },
   "license": "SEE LICENSE IN LICENSE",
   "author": {
