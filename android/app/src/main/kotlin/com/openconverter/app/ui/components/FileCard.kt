@@ -3,6 +3,7 @@ package com.openconverter.app.ui.components
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.openconverter.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.InputStream
 
 enum class FileState { Pending, Running, Done, Failed, Cancelled }
 
@@ -42,6 +44,86 @@ fun WaveArt(modifier: Modifier = Modifier) {
     }
 }
 
+private fun readFully(input: InputStream, buf: ByteArray): Boolean {
+    var offset = 0
+    while (offset < buf.size) {
+        val n = input.read(buf, offset, buf.size - offset)
+        if (n < 0) return false
+        offset += n
+    }
+    return true
+}
+
+private fun skipFully(input: InputStream, count: Int): Boolean {
+    var remaining = count.toLong()
+    val scratch = ByteArray(4096)
+    while (remaining > 0L) {
+        val n = input.read(scratch, 0, minOf(remaining, scratch.size.toLong()).toInt())
+        if (n < 0) return false
+        remaining -= n
+    }
+    return true
+}
+
+private fun readU32BE(bytes: ByteArray, offset: Int): Long =
+    ((bytes[offset].toLong() and 0xFFL) shl 24) or
+        ((bytes[offset + 1].toLong() and 0xFFL) shl 16) or
+        ((bytes[offset + 2].toLong() and 0xFFL) shl 8) or
+        (bytes[offset + 3].toLong() and 0xFFL)
+
+/**
+ * Fallback parser for FLAC `METADATA_BLOCK_PICTURE` (block type 6), used when
+ * Android 10's `MediaMetadataRetriever` fails to surface embedded FLAC cover art.
+ */
+internal fun extractFlacPictureBytes(input: InputStream, maxBytes: Int = 4 * 1024 * 1024): ByteArray? {
+    val magic = ByteArray(4)
+    if (!readFully(input, magic)) return null
+    if (magic[0] != 'f'.code.toByte() || magic[1] != 'L'.code.toByte() ||
+        magic[2] != 'a'.code.toByte() || magic[3] != 'C'.code.toByte()
+    ) return null
+
+    val header = ByteArray(4)
+    var blocks = 0
+    while (blocks++ < 64) {
+        if (!readFully(input, header)) return null
+        val isLast = (header[0].toInt() and 0x80) != 0
+        val blockType = header[0].toInt() and 0x7F
+        val length = ((header[1].toInt() and 0xFF) shl 16) or
+            ((header[2].toInt() and 0xFF) shl 8) or
+            (header[3].toInt() and 0xFF)
+        if (blockType == 6) {
+            if (length <= 32 || length > maxBytes) {
+                if (isLast || !skipFully(input, length)) return null
+                continue
+            }
+            val block = ByteArray(length)
+            if (!readFully(input, block)) return null
+            var off = 4 // picture type
+            if (off + 4 > block.size) return null
+            val mimeLen = readU32BE(block, off); off += 4
+            if (mimeLen < 0 || off + mimeLen + 4 > block.size) return null
+            off += mimeLen.toInt()
+            val descLen = readU32BE(block, off); off += 4
+            if (descLen < 0 || off + descLen + 20 > block.size) return null
+            off += descLen.toInt() + 16 // width, height, depth, colors
+            val picLen = readU32BE(block, off); off += 4
+            if (picLen <= 0 || picLen > maxBytes || off + picLen > block.size) return null
+            return block.copyOfRange(off, off + picLen.toInt())
+        }
+        if (isLast) return null
+        if (!skipFully(input, length)) return null
+    }
+    return null
+}
+
+internal fun computeSampleSize(width: Int, height: Int, maxDim: Int = 320): Int {
+    if (width <= 0 || height <= 0 || maxDim <= 0) return 1
+    var sample = 1
+    val longest = maxOf(width, height)
+    while (longest / sample > maxDim) sample *= 2
+    return sample
+}
+
 @Composable
 private fun Cover(uri: String) {
     val context = LocalContext.current
@@ -49,14 +131,24 @@ private fun Cover(uri: String) {
         value = null
         value = withContext(Dispatchers.IO) {
             try {
+                val parsed = Uri.parse(uri)
                 val reader = MediaMetadataRetriever()
                 val bytes = try {
-                    reader.setDataSource(context, Uri.parse(uri))
+                    reader.setDataSource(context, parsed)
                     reader.embeddedPicture
-                } finally { reader.release() } ?: return@withContext null
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    reader.release()
+                } ?: runCatching {
+                    context.contentResolver.openInputStream(parsed)?.buffered()?.use {
+                        extractFlacPictureBytes(it)
+                    }
+                }.getOrNull() ?: return@withContext null
                 val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 320) opts.inSampleSize *= 2
+                if (opts.outWidth <= 0 || opts.outHeight <= 0) return@withContext null
+                opts.inSampleSize = computeSampleSize(opts.outWidth, opts.outHeight, 320)
                 opts.inJustDecodeBounds = false
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
             } catch (_: Exception) { null }
@@ -72,7 +164,12 @@ fun FileCard(
     artworkUri: String, onRemove: (() -> Unit)?, modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = colors.surface) {
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+    ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Cover(artworkUri)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -67,11 +68,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.openconverter.app.R
-import com.openconverter.app.ui.theme.OcBackground
-import com.openconverter.app.ui.theme.OcOnPrimary
-import com.openconverter.app.ui.theme.OcPrimary
-import com.openconverter.app.ui.theme.OcSurface
-import com.openconverter.app.ui.theme.OcSurfaceVariant
+
+@Composable
+private fun ocSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,7 +123,8 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(padding).padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(padding),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
@@ -131,7 +137,7 @@ fun SettingsScreen(
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -154,12 +160,7 @@ fun SettingsScreen(
                                     ncmLyricsEnabled = it
                                     prefs.edit().putBoolean("ncm_lyrics_enabled", it).apply()
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = OcOnPrimary,
-                                    checkedTrackColor = OcPrimary,
-                                    uncheckedThumbColor = Color(0xFFE0E0E0),
-                                    uncheckedTrackColor = Color(0xFF333333),
-                                ),
+                                colors = ocSwitchColors(),
                             )
                         }
                         HorizontalDivider(
@@ -185,12 +186,7 @@ fun SettingsScreen(
                                     onlineCoverEnabled = it
                                     prefs.edit().putBoolean("online_cover_enabled", it).apply()
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = OcOnPrimary,
-                                    checkedTrackColor = OcPrimary,
-                                    uncheckedThumbColor = Color(0xFFE0E0E0),
-                                    uncheckedTrackColor = Color(0xFF333333),
-                                ),
+                                colors = ocSwitchColors(),
                             )
                         }
                         HorizontalDivider(
@@ -200,6 +196,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable { showThresholdMenu = true }
                                 .padding(horizontal = 18.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -219,7 +216,6 @@ fun SettingsScreen(
                                     text = thresholdText,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { showThresholdMenu = true },
                                 )
                                 DropdownMenu(
                                     expanded = showThresholdMenu,
@@ -255,7 +251,7 @@ fun SettingsScreen(
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -278,7 +274,7 @@ fun SettingsScreen(
                             Text(
                                 stringResource(R.string.settings_qq_ekey_count, s.qqEkeyCount),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (s.qqCookieMasked.isNotEmpty()) OcPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (s.qqCookieMasked.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Text(
@@ -295,7 +291,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         s.qqCookieMessage?.let { msg ->
-                            Text(msg, style = MaterialTheme.typography.bodySmall, color = OcPrimary)
+                            Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         }
                         s.qqCookieError?.let { err ->
                             Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -313,16 +309,20 @@ fun SettingsScreen(
                                     }
                                 },
                                 enabled = qqCookieDraft.isNotBlank(),
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = OcPrimary, contentColor = OcOnPrimary),
-                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                modifier = Modifier.weight(1f).height(48.dp),
                             ) {
                                 Text(stringResource(R.string.settings_qq_cookie_save))
                             }
                             if (s.qqCookieMasked.isNotEmpty()) {
                                 OutlinedButton(
                                     onClick = { viewModel.clearQqCookie() },
-                                    shape = CircleShape,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.height(48.dp),
                                 ) {
                                     Text(stringResource(R.string.settings_qq_cookie_clear))
                                 }
@@ -342,7 +342,7 @@ fun SettingsScreen(
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -365,12 +365,12 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(8.dp)
-                                        .background(if (s.kggKeyCount > 0) OcPrimary else MaterialTheme.colorScheme.outline, CircleShape)
+                                        .background(if (s.kggKeyCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
                                 )
                                 Text(
                                     if (s.kggKeyCount > 0) stringResource(R.string.settings_kgg_keys_status_ready) else stringResource(R.string.settings_kgg_keys_status_empty),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (s.kggKeyCount > 0) OcPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (s.kggKeyCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -379,7 +379,7 @@ fun SettingsScreen(
                             Text(
                                 stringResource(R.string.settings_kgg_keys_result, result.added, result.updated, result.total),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OcPrimary,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                         s.kggImportError?.let { error ->
@@ -390,17 +390,17 @@ fun SettingsScreen(
                             )
                         }
 
-                        // 核心操作 1：Spotify Full-Pill 胶囊大按钮 (手动扫描一次)
+                        // 核心操作 1：主操作按钮（手动扫描一次）
                         Button(
                             onClick = {
                                 viewModel.syncFromKugou {
                                     runCatching { rikka.shizuku.Shizuku.requestPermission(1001) }
                                 }
                             },
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OcPrimary,
-                                contentColor = OcOnPrimary
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
@@ -418,6 +418,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
                                 .clickable {
+                                    autoSyncEnabled = !autoSyncEnabled
                                     prefs.edit().putBoolean("auto_sync_kugou", autoSyncEnabled).apply()
                                 }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -436,12 +437,7 @@ fun SettingsScreen(
                                     autoSyncEnabled = it
                                     prefs.edit().putBoolean("auto_sync_kugou", it).apply()
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = OcOnPrimary,
-                                    checkedTrackColor = OcPrimary,
-                                    uncheckedThumbColor = Color(0xFFE0E0E0),
-                                    uncheckedTrackColor = Color(0xFF333333),
-                                )
+                                colors = ocSwitchColors(),
                             )
                         }
 
@@ -475,11 +471,11 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Default.Info, contentDescription = null, tint = OcPrimary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Text(
                                     stringResource(R.string.settings_kgg_keys_guide_link),
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                    color = OcPrimary
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -494,15 +490,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
                 )
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
                         var showThemeMenu by remember { mutableStateOf(false) }
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { showThemeMenu = true }.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -517,7 +513,6 @@ fun SettingsScreen(
                                     text = themeText,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { showThemeMenu = true }
                                 )
                                 DropdownMenu(
                                     expanded = showThemeMenu,
@@ -550,12 +545,12 @@ fun SettingsScreen(
                         
                         HorizontalDivider(
                             modifier = Modifier.padding(start = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
 
                         var showLangMenu by remember { mutableStateOf(false) }
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { showLangMenu = true }.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -570,7 +565,6 @@ fun SettingsScreen(
                                     text = langText,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { showLangMenu = true }
                                 )
                                 DropdownMenu(
                                     expanded = showLangMenu,
@@ -611,9 +605,9 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
                 )
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -632,6 +626,10 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { openUrl(s.issuesUrl) }.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,

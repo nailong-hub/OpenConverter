@@ -44,7 +44,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
     val pending = files.any { it.state == FileState.Pending }
     val retry = files.any { it.state == FileState.Failed || it.state == FileState.Cancelled }
     val done = files.count { it.state == FileState.Done }
-    val border = BorderStroke(1.dp, colors.outline.copy(alpha = .18f))
+    val border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f))
     Scaffold(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
@@ -53,7 +53,11 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 val full = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 when {
                     state.running -> GreenCta(stringResource(R.string.cancel_conversion), viewModel::cancel, full)
-                    !pending && !retry -> OutlinedButton(viewModel::clearFiles, full) { Text(stringResource(R.string.clear_queue)) }
+                    !pending && !retry -> OutlinedButton(
+                        onClick = viewModel::clearFiles,
+                        modifier = full.height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text(stringResource(R.string.clear_queue)) }
                     state.outputFolderUri == null -> GreenCta(stringResource(R.string.choose_destination), chooseFolder, full)
                     pending -> GreenCta(stringResource(R.string.home_start), { viewModel.start(ctx) }, full)
                     else -> GreenCta(stringResource(R.string.retry_failed), { viewModel.retryFailed(ctx) }, full)
@@ -63,7 +67,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {

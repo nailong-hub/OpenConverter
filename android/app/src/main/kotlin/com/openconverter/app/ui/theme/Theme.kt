@@ -1,11 +1,16 @@
 package com.openconverter.app.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 private val SpotifyDark = darkColorScheme(
     background       = OcBackground,
@@ -18,6 +23,7 @@ private val SpotifyDark = darkColorScheme(
     onSurfaceVariant = OcOnSurfaceVariant,
     error            = OcError,
     outline          = OcOutline,
+    outlineVariant   = Color(0xFF2C2C2C),
 )
 
 private val SpotifyLight = lightColorScheme(
@@ -31,6 +37,7 @@ private val SpotifyLight = lightColorScheme(
     onSurfaceVariant = Color(0xFF5A5A5A),
     error            = Color(0xFFD32F2F),
     outline          = Color(0xFFCCCCCC),
+    outlineVariant   = Color(0xFFE2E2E2),
 )
 
 @Composable
@@ -39,6 +46,19 @@ fun OpenConverterTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) SpotifyDark else SpotifyLight
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            @Suppress("DEPRECATION")
+            window.statusBarColor = colorScheme.background.toArgb()
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = colorScheme.background.toArgb()
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
     MaterialTheme(
         colorScheme = colorScheme,
         typography  = OcTypography,

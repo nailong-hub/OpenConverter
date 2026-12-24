@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.openconverter.app.R
-import com.openconverter.app.ui.theme.OcError
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -46,12 +45,12 @@ fun SwipeRow(
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RectangleShape),
+            .clip(RoundedCornerShape(14.dp)),
     ) {
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(OcError),
+                .background(MaterialTheme.colorScheme.error),
             contentAlignment = Alignment.CenterEnd,
         ) {
             Box(
